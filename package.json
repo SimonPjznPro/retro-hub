@@ -14,5 +14,9 @@
     "vite-plugin-pwa": "^2.0.0",
     "vite-plugin-qrcode": "^0.4.1"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4"
+  }
 }

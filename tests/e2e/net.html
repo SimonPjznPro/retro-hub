@@ -1,0 +1,34 @@
+<!doctype html><!-- Test réseau de bout en bout (vrai serveur PeerJS) : npm run dev, puis ouvrir http://localhost:5173/tests/e2e/net.html. La page doit finir par « FIN OK ». -->
+<body><pre id="out">en cours</pre>
+<script>
+  addEventListener('error', (e) => (document.getElementById('out').textContent += '\nJS ' + e.message));
+  addEventListener('unhandledrejection', (e) => (document.getElementById('out').textContent += '\nREJ ' + e.reason));
+</script>
+<script type="module">
+const out = document.getElementById('out');
+const log = (s) => (out.textContent += '\n' + s);
+log('module chargé');
+const { hostRoom, joinRoom } = await import('/src/core/net.js');
+log('net.js chargé');
+try {
+  const t0 = performance.now();
+  const host = await hostRoom();
+  log(`hôte ok, code ${host.code} (${Math.round(performance.now() - t0)} ms)`);
+  const joined = new Promise((r) => host.on('join', r));
+  const client = await joinRoom(host.code);
+  log(`client connecté (${Math.round(performance.now() - t0)} ms), hôte voit le client: ${(await joined) === client.id}`);
+  const got = new Promise((r) => host.on('message', r));
+  client.send({ t: 'hello', name: 'Test' });
+  const m = await got;
+  log(`hôte reçoit: ${JSON.stringify(m.data)} de ${m.from === client.id ? 'client' : '?'}`);
+  const back = new Promise((r) => client.on('message', r));
+  const at = performance.now();
+  host.send({ t: 'state', p: [[1, 2, 3]] });
+  log(`client reçoit: ${JSON.stringify((await back).data)} en ${Math.round(performance.now() - at)} ms`);
+  const closed = new Promise((r) => client.on('close', r));
+  host.close();
+  log(`fermeture côté client: ${await closed}`);
+  try { await joinRoom('ZZZZ'); } catch (e) { log(`code inexistant: ${e.message}`); }
+  log('FIN OK');
+} catch (e) { log('ERREUR ' + e.message); }
+</script></body>

@@ -22,6 +22,7 @@ export function renderHub(root) {
     <header class="hub-head">
       <h1>Retro Hub</h1>
       <div class="hub-settings"></div>
+      <a class="hub-join" href="#/rejoindre">Rejoindre une partie</a>
     </header>
     <main class="hub-grid"></main>
     <footer class="hub-foot">

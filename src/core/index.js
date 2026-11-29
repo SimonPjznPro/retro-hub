@@ -9,7 +9,9 @@ import { createOverlay } from './overlay.js';
 // Lance un jeu en plein écran et gère tout son cycle de vie :
 // pause (bouton, Échap, appli en arrière-plan, mauvaise orientation), game over, rejouer, quitter.
 // Renvoie { quit } ; onQuit est appelé quand le joueur demande à revenir au hub.
-export function runGame(game, onQuit) {
+// room : partie réseau (core/net.js) pour les jeux multi, transmise au jeu via core.room.
+export function runGame(game, onQuit, room = null) {
+  const multi = game.mode === 'multi';
   const session = new AbortController(); // listeners qui vivent tant que le jeu est ouvert
   const sig = { signal: session.signal };
 
@@ -35,12 +37,13 @@ export function runGame(game, onQuit) {
 
   let run, core, inst; // run : listeners de la partie en cours, coupés à chaque "rejouer"
   let menu = null; // ré-affiche le panneau courant (après une rotation d'écran)
+  let paused = false, over = false;
 
   function boot() {
     run = new AbortController();
     const input = createInput(stage, run.signal, toLocal);
     core = {
-      canvas, ctx, size: game.size, loop, input,
+      canvas, ctx, size: game.size, loop, input, room, toLocal,
       signal: run.signal, // pour les listeners que le jeu pose lui-même
       on: input.on, // core.on('left', fn)
       sfx, buzz, load, save,
@@ -58,6 +61,7 @@ export function runGame(game, onQuit) {
 
   function restart() {
     menu = null;
+    paused = over = false;
     overlay.hide();
     teardown();
     boot();
@@ -65,12 +69,15 @@ export function runGame(game, onQuit) {
 
   function showPause() {
     menu = showPause;
-    overlay.show('Pause', '', [['Reprendre', resume], ['Rejouer', restart], ['Menu', onQuit]]);
+    // En multi, "Rejouer" relancerait la partie chez soi seulement : on ne le propose pas.
+    const buttons = multi ? [['Reprendre', resume], ['Menu', onQuit]] : [['Reprendre', resume], ['Rejouer', restart], ['Menu', onQuit]];
+    overlay.show('Pause', multi ? 'La partie continue pour les autres.' : '', buttons);
   }
 
   function pause() {
-    if (!loop.running) return; // déjà en pause ou partie finie
-    loop.stop();
+    if (paused || over) return;
+    paused = true;
+    if (!multi) loop.stop(); // en multi, la simulation continue (l'hôte nourrit les autres joueurs)
     core.input.enabled = false;
     inst.pause?.();
     showPause();
@@ -78,14 +85,16 @@ export function runGame(game, onQuit) {
 
   function resume() {
     menu = null;
+    paused = false;
     overlay.hide();
     core.input.enabled = true;
     inst.resume?.();
-    loop.start();
+    if (!multi) loop.start();
   }
 
   // Appelé par le jeu quand le joueur a perdu (après son animation de mort).
   function gameOver(score) {
+    over = true;
     loop.stop();
     core.input.enabled = false;
     const { best, isRecord } = submitScore(game.id, score);
@@ -103,7 +112,7 @@ export function runGame(game, onQuit) {
   overlay.pauseButton.addEventListener('click', pause, sig);
   addEventListener('keydown', (e) => {
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
-    if (loop.running) pause();
+    if (!paused && !over) pause();
     else if (menu === showPause) resume();
   }, sig);
   document.addEventListener('visibilitychange', () => document.hidden && pause(), sig);
