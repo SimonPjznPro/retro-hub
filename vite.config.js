@@ -29,7 +29,7 @@ export default defineConfig(({ command }) => ({
       },
       workbox: {
         // Tout précacher : les jeux doivent tourner 100 % hors ligne.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,ico,webmanifest,woff2}'],
       },
     }),
   ],

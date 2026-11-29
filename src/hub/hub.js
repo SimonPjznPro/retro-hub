@@ -61,9 +61,20 @@ export function renderHub(root) {
     for (const m of new Set(modes.map((x) => x.mode))) a.querySelector('.hub-badges').append(badge(m));
     const best = getBest(g.id);
     a.querySelector('.hub-best').textContent = best ? `Record : ${best}` : '';
-    g.thumb(a.querySelector('canvas').getContext('2d'), 256, 256);
+    paintThumb(g, a.querySelector('canvas'));
     grid.append(a);
   }
+}
+
+// Vignette, redessinée une fois les textures du jeu chargées (g.ready, facultatif).
+function paintThumb(g, canvas) {
+  const ctx = canvas.getContext('2d');
+  const paint = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    g.thumb(ctx, canvas.width, canvas.height);
+  };
+  paint();
+  g.ready?.then(paint);
 }
 
 function badge(mode) {
@@ -85,7 +96,7 @@ export function renderMenu(root, modes) {
       <nav class="menu-modes"></nav>
     </div>`;
   root.querySelector('.menu-title').textContent = g.title;
-  g.thumb(root.querySelector('canvas').getContext('2d'), 512, 512);
+  paintThumb(g, root.querySelector('canvas'));
   const list = root.querySelector('.menu-modes');
   for (const m of modes) {
     const a = document.createElement('a');

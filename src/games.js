@@ -3,6 +3,7 @@
 // Un jeu exporte par défaut :
 //   { id, title, mode: 'solo'|'multi', modeLabel? (nom du mode dans le menu du jeu), orientation: 'portrait'|'landscape'|'any',
 //     size: { w, h } (résolution virtuelle), bg (couleur de fond), thumb(ctx, w, h),
+//     ready? (promesse : textures chargées, la vignette est alors redessinée),
 //     create(core) => { start, pause?, resume?, destroy? } }
 // Le shell (core/index.js) arrête la boucle et coupe les listeners posés via core.on / core.signal :
 // pause, resume et destroy ne servent que si le jeu a d'autres choses à arrêter (timers, sons longs…).

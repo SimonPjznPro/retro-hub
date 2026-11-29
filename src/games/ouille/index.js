@@ -1,7 +1,7 @@
 import { drawStickman } from '../../core/stickman.js';
 import { drawPop } from '../../core/pop.js';
 import { N, WAVES, ORDER, levelLabel, active, covers, done, makeWave } from './threats.js';
-import { W, H, CELL, GX, GY, C, drawBoard, drawThreat, drawHud } from './draw.js';
+import { W, H, CELL, GX, GY, C, ready, drawBoard, drawThreat, drawHud, drawShadow } from './draw.js';
 
 // Mr. Ouch! : survivre sur une grille balayée par des vagues de menaces annoncées par des
 // flèches. Un niveau par type de menace (6 vagues chacun), puis INFERNO. Un swipe = une case.
@@ -26,6 +26,7 @@ export default {
   orientation: 'landscape',
   size: { w: W, h: H },
   bg: C.bg,
+  ready,
 
   thumb(ctx, w) {
     const k = w / (N * CELL + 40);
@@ -35,6 +36,7 @@ export default {
     drawBoard(ctx);
     drawThreat(ctx, { kind: 'rock', axis: 'row', index: 2, dir: 1, mul: 1, warn: 0, t: 0.7 }, 0);
     drawThreat(ctx, { kind: 'laser', axis: 'col', index: 4, dir: 1, mul: 1, warn: 0, t: 0.05 }, 0);
+    drawShadow(ctx, GX + 1.5 * CELL, GY + 4.5 * CELL + 14, 12, 5);
     drawStickman(ctx, { x: GX + 1.5 * CELL, y: GY + 4.5 * CELL + 16, h: 34, pose: 'panic', t: 0.2, color: C.ink, sweat: true });
     ctx.restore();
   },
@@ -133,6 +135,7 @@ export default {
       for (const th of threats) if (active(th) < 0) drawThreat(ctx, th, t);
       const dead = phase === 'dead' || phase === 'over';
       const danger = !dead && threats.some((th) => onLine(th) && active(th) < 0);
+      drawShadow(ctx, GX + (px + 0.5) * CELL, GY + (py + 0.5) * CELL + 15, 12, 5);
       drawStickman(ctx, {
         x: GX + (px + 0.5) * CELL, y: GY + (py + 0.5) * CELL + 17, h: 34, t, flip,
         pose: dead ? 'dead' : danger ? 'panic' : 'idle',
