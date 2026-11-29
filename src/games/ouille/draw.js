@@ -124,11 +124,25 @@ function drawWarning(ctx, th, now) {
 }
 
 function drawBall(ctx, th, iron) {
-  const [x, y] = at(th, pos(th));
+  const p = pos(th);
+  const [x, y] = at(th, p);
   const r = KINDS[th.kind].r * CELL;
+  if (!iron) {
+    // Poussière soulevée derrière le rocher
+    for (let i = 1; i <= 4; i++) {
+      const [sx, sy] = at(th, p - th.dir * (0.3 + i * 0.22));
+      const d = r * (0.35 + i * 0.12);
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, d);
+      g.addColorStop(0, `rgba(130,100,65,${0.6 - i * 0.12})`);
+      g.addColorStop(1, 'rgba(130,100,65,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx - d, sy - d, d * 2, d * 2);
+    }
+  }
   drawShadow(ctx, x, y, r * 1.1);
   ctx.save();
-  ctx.translate(x, y);
+  // Le rocher ne tourne pas (sa lumière est peinte dans la texture) : il tressaute en roulant.
+  ctx.translate(x, y + (iron ? 0 : Math.abs(Math.sin(p * 9)) * -1.5));
   if (iron) {
     // Traînée de vitesse derrière le boulet
     ctx.save();
@@ -139,7 +153,7 @@ function drawBall(ctx, th, iron) {
     ctx.fillStyle = g;
     ctx.fillRect(-r * 5, -r * 0.8, r * 5, r * 1.6);
     ctx.restore();
-  } else ctx.rotate(pos(th) * 2 * th.dir); // le rocher roule
+  }
   const im = iron ? img.boulet : img.rocher;
   if (ok(im)) ctx.drawImage(im, -r, -r, r * 2, r * 2);
   else {
