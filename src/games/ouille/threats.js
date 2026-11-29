@@ -36,17 +36,40 @@ export function pos(th) {
 
 const life = (th) => KINDS[th.kind].life / th.mul;
 
-// Longueur sortie d'un pilier : sort puis rentre.
-export const pillarExt = (th) => N * Math.max(0, Math.sin((Math.PI * active(th)) / life(th)));
+// Longueur sortie d'un pilier (en cases) : sort puis rentre.
+const HALF = 0.45; // demi-épaisseur d'un pilier (cases)
+const rawExt = (th) => N * Math.max(0, Math.sin((Math.PI * active(th)) / life(th)));
+// Distance, depuis le bord d'entrée de th, où th croise la ligne de o.
+const cross = (th, o) => (th.dir > 0 ? o.index + 0.5 : N - o.index - 0.5);
+// Temps avant que th sorte de d cases, et avant qu'il rentre en deçà (négatifs : déjà passés).
+const arrival = (th, d) => (Math.asin(Math.min(1, d / N)) * life(th)) / Math.PI - active(th);
+const leave = (th, d) => life(th) - (Math.asin(Math.min(1, d / N)) * life(th)) / Math.PI - active(th);
 
-// La menace touche-t-elle la case k de sa ligne ?
-export function covers(th, k) {
+// Deux piliers qui se croisent : le premier arrivé au croisement passe, l'autre bute contre lui
+// (et y reste jusqu'à rentrer, même si le premier repart avant).
+// all = toutes les menaces en cours (pour trouver les autres piliers).
+// shortcut: un pilier lui-même bloqué compte encore comme passant ; rare (3 piliers croisés), à gérer si ça se voit.
+export function pillarExt(th, all = []) {
+  let ext = rawExt(th);
+  for (const o of all) {
+    if (o === th || o.kind !== 'pillar' || o.axis === th.axis || active(o) < 0) continue;
+    const me = cross(th, o) - HALF, other = cross(o, th) - HALF;
+    const tMe = arrival(th, me), tO = arrival(o, other);
+    const first = tO < tMe || (tO === tMe && o.axis === 'row');
+    // o occupait le croisement quand th y est arrivé : th y reste bloqué jusqu'à rentrer.
+    if (other <= N && first && leave(o, other) > tMe) ext = Math.min(ext, me);
+  }
+  return ext;
+}
+
+// La menace touche-t-elle la case k de sa ligne ? (all : voir pillarExt)
+export function covers(th, k, all) {
   const e = active(th);
   if (e < 0) return false;
   const x = k + 0.5;
   if (th.kind === 'laser') return e < life(th);
   if (th.kind === 'pillar') {
-    const ext = pillarExt(th) - 0.2; // petite marge : il faut vraiment être touché
+    const ext = pillarExt(th, all) - 0.2; // petite marge : il faut vraiment être touché
     return th.dir > 0 ? x < ext : x > N - ext;
   }
   return Math.abs(x - pos(th)) < KINDS[th.kind].r + 0.3;

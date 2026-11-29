@@ -200,9 +200,12 @@ function drawMissile(ctx, th) {
   ctx.restore();
 }
 
-function drawPillar(ctx, th) {
+// Le pilier.jpg n'est pas répété en bloc : sa tête (à gauche dans l'image, jusqu'à PILLAR_HEAD px)
+// est dessinée au bout qui avance, puis sa tige (le reste) est répétée jusqu'au mur.
+const PILLAR_HEAD = 176;
+function drawPillar(ctx, th, all) {
   const start = th.dir > 0 ? -RING / CELL : N + RING / CELL;
-  const len = (pillarExt(th) + RING / CELL) * CELL;
+  const len = (pillarExt(th, all) + RING / CELL) * CELL;
   const [x0, y0] = at(th, start);
   const half = CELL * 0.45;
   ctx.save();
@@ -212,11 +215,20 @@ function drawPillar(ctx, th) {
   // Ombre portée : décalage (4, 6) à l'écran, ramené dans le repère tourné
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   ctx.fillRect(4 * Math.cos(a) + 6 * Math.sin(a), -half + 6 * Math.cos(a) - 4 * Math.sin(a), len, half * 2);
-  ctx.fillStyle = ok(img.pilier) ? pattern(ctx, img.pilier, (half * 2) / 128, 0, -half) : '#5a5e6b';
-  ctx.fillRect(0, -half, len, half * 2);
-  // Tête du vérin, plus sombre
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  ctx.fillRect(len - 6, -half, 6, half * 2);
+  ctx.beginPath();
+  ctx.rect(0, -half, len, half * 2);
+  ctx.clip();
+  if (ok(img.pilier)) {
+    const im = img.pilier, k = (half * 2) / im.naturalHeight, hs = PILLAR_HEAD * (im.naturalHeight / 128);
+    const hw = hs * k, rodSrc = im.naturalWidth - hs, rodW = rodSrc * k;
+    ctx.translate(len, 0);
+    ctx.scale(-1, 1); // repère qui part du bout, vers le mur
+    ctx.drawImage(im, 0, 0, hs, im.naturalHeight, 0, -half, hw, half * 2);
+    for (let x = hw; x < len; x += rodW) ctx.drawImage(im, hs, 0, rodSrc, im.naturalHeight, x - 0.5, -half, rodW + 1, half * 2);
+  } else {
+    ctx.fillStyle = '#5a5e6b';
+    ctx.fillRect(0, -half, len, half * 2);
+  }
   ctx.restore();
 }
 
@@ -237,7 +249,8 @@ function drawGunner(ctx, th, now) {
   }
 }
 
-export function drawThreat(ctx, th, now) {
+// all : toutes les menaces en cours (les piliers se bloquent entre eux).
+export function drawThreat(ctx, th, now, all) {
   if (active(th) < 0) {
     drawWarning(ctx, th, now);
     if (th.kind === 'gunner') drawGunner(ctx, th, now);
@@ -246,7 +259,7 @@ export function drawThreat(ctx, th, now) {
   if (th.kind === 'rock' || th.kind === 'cannon') drawBall(ctx, th, th.kind === 'cannon');
   else if (th.kind === 'laser') drawLaser(ctx, th, now);
   else if (th.kind === 'missile') drawMissile(ctx, th);
-  else if (th.kind === 'pillar') drawPillar(ctx, th);
+  else if (th.kind === 'pillar') drawPillar(ctx, th, all);
   else drawGunner(ctx, th, now);
 }
 

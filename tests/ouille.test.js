@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { N, KINDS, ORDER, covers, done, makeWave, waveParams } from '../src/games/ouille/threats.js';
+import { N, KINDS, ORDER, covers, done, makeWave, waveParams, pillarExt } from '../src/games/ouille/threats.js';
 import ouille from '../src/games/ouille/index.js';
 
 const lcg = (s) => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
@@ -109,4 +109,25 @@ test('Mr. Ouch : un bot qui fuit passe plusieurs vagues', () => {
   // mais finit toujours par perdre (pas de partie infinie).
   const score = play(fleeBot(21, 11));
   assert.ok(score !== null && score >= 12, `score ${score}`);
+});
+
+test('Mr. Ouch : deux piliers qui se croisent, le second bute contre le premier', () => {
+  const { life } = KINDS.pillar;
+  // Ligne 2 de gauche à droite (part en premier), colonne 3 de haut en bas (part après).
+  const row = { kind: 'pillar', axis: 'row', index: 2, dir: 1, mul: 1, warn: 0, t: 0 };
+  const col = { kind: 'pillar', axis: 'col', index: 3, dir: 1, mul: 1, warn: 0, t: -0.1 };
+  const all = [row, col];
+  let maxCol = 0, maxRow = 0;
+  for (let e = 0; e < life; e += 1 / 120) {
+    row.t = e;
+    col.t = e - 0.1;
+    maxCol = Math.max(maxCol, pillarExt(col, all));
+    maxRow = Math.max(maxRow, pillarExt(row, all));
+  }
+  assert.ok(maxRow > N - 0.01, 'le premier traverse tout');
+  assert.ok(Math.abs(maxCol - (row.index + 0.5 - 0.45)) < 0.01, `le second s'arrête contre lui (${maxCol})`);
+  // Le second ne touche donc pas la case au-delà du croisement
+  row.t = life / 2; col.t = life / 2 - 0.1;
+  assert.equal(covers(col, 4, all), false);
+  assert.equal(covers(col, 1, all), true);
 });

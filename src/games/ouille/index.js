@@ -90,7 +90,7 @@ export default {
           core.sfx(SOUNDS[th.kind]);
           if (th.kind === 'laser' || th.kind === 'pillar') shake = Math.max(shake, 4);
         }
-        if (phase === 'wave' && onLine(th) && covers(th, along(th))) {
+        if (phase === 'wave' && onLine(th) && covers(th, along(th), threats)) {
           setPhase('dead');
           shake = 14;
           pop = { text: 'OUILLE !', color: C.red, t0: t };
@@ -132,7 +132,7 @@ export default {
       if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       drawBoard(ctx);
       // Les menaces actives passent devant le stickman, les alertes derrière.
-      for (const th of threats) if (active(th) < 0) drawThreat(ctx, th, t);
+      for (const th of threats) if (active(th) < 0) drawThreat(ctx, th, t, threats);
       const dead = phase === 'dead' || phase === 'over';
       const danger = !dead && threats.some((th) => onLine(th) && active(th) < 0);
       drawShadow(ctx, GX + (px + 0.5) * CELL, GY + (py + 0.5) * CELL + 15, 12, 5);
@@ -141,7 +141,7 @@ export default {
         pose: dead ? 'dead' : danger ? 'panic' : 'idle',
         squash: dead ? 0.7 : squash, sweat: danger, color: C.ink,
       });
-      for (const th of threats) if (active(th) >= 0) drawThreat(ctx, th, t);
+      for (const th of threats) if (active(th) >= 0) drawThreat(ctx, th, t, threats);
       ctx.restore();
       drawHud(ctx, score, levelLabel(level), Math.min(level, ORDER.length), wave);
       if (pop) drawPop(ctx, pop, t, W / 2, 70, 44);
