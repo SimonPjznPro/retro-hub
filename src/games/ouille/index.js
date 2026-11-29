@@ -2,6 +2,7 @@ import { drawStickman } from '../../core/stickman.js';
 import { drawPop } from '../../core/pop.js';
 import { N, WAVES, ORDER, levelLabel, active, covers, done, makeWave } from './threats.js';
 import { W, H, CELL, GX, GY, C, ready, drawBoard, drawThreat, drawHud, drawShadow } from './draw.js';
+import { startDeath, updateDeath, drawDeath, DEATH_TIME } from './deaths.js';
 
 // Mr. Ouch! : survivre sur une grille balayée par des vagues de menaces annoncées par des
 // flèches. Un niveau par type de menace (6 vagues chacun), puis INFERNO. Un swipe = une case.
@@ -16,8 +17,17 @@ const SOUNDS = {
   pillar: [{ freq: 90, to: 60, dur: 0.3, type: 'square', vol: 0.25 }, { type: 'noise', dur: 0.1, vol: 0.2 }],
   gunner: [{ type: 'noise', dur: 0.08, vol: 0.35 }, { freq: 900, to: 300, dur: 0.08, vol: 0.15 }],
 };
+// Bruit de la mort, selon ce qui a tué.
+const DEATH_SOUNDS = {
+  rock: [{ type: 'noise', dur: 0.25, vol: 0.35 }, { freq: 120, to: 40, dur: 0.25, type: 'square', vol: 0.25 }],
+  cannon: [{ type: 'noise', dur: 0.15, vol: 0.4 }, { freq: 500, to: 80, dur: 0.3, type: 'sawtooth', vol: 0.15 }],
+  laser: [{ type: 'noise', dur: 0.9, vol: 0.18 }, { freq: 2000, to: 900, dur: 0.5, type: 'sawtooth', vol: 0.06 }],
+  missile: [{ type: 'noise', dur: 0.8, vol: 0.5 }, { freq: 90, to: 25, dur: 0.8, type: 'square', vol: 0.35 }],
+  pillar: [{ type: 'noise', dur: 0.12, vol: 0.4 }, { freq: 70, to: 35, dur: 0.3, type: 'square', vol: 0.35 }],
+  gunner: [{ type: 'noise', dur: 0.06, vol: 0.4 }, { freq: 300, to: 120, dur: 0.15, type: 'triangle', vol: 0.2 }],
+};
 const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-const T_BANNER = 1.3, T_GAP = 0.45, T_DEATH = 1;
+const T_BANNER = 1.3, T_GAP = 0.45;
 
 export default {
   id: 'ouille',
@@ -47,6 +57,7 @@ export default {
     let px = player.c, py = player.r; // position affichée (glisse vers la case)
     let threats = [], score = 0, level = 0, wave = 0, t = 0;
     let phase = 'banner', pt = 0; // banner -> wave -> gap -> wave ... -> banner (niveau suivant)
+    let death = null; // animation de mort en cours (deaths.js)
     let squash = 1, flip = false, shake = 0, pop = { text: levelLabel(0), color: C.yellow, t0: 0 };
 
     const setPhase = (p) => {
@@ -92,16 +103,19 @@ export default {
         }
         if (phase === 'wave' && onLine(th) && covers(th, along(th), threats)) {
           setPhase('dead');
-          shake = 14;
+          death = startDeath(th, GX + (px + 0.5) * CELL, GY + (py + 0.5) * CELL + 17, flip);
+          th.spent = th.kind === 'missile' || th.kind === 'gunner'; // le missile explose, la balle reste dans le corps
+          shake = th.kind === 'missile' ? 22 : 14;
           pop = { text: 'OUILLE !', color: C.red, t0: t };
-          core.sfx('hit');
-          core.buzz(200);
+          core.sfx(DEATH_SOUNDS[th.kind]);
+          core.buzz(th.kind === 'missile' ? 350 : 200);
         }
       }
-      threats = threats.filter((th) => !done(th));
+      threats = threats.filter((th) => !done(th) && !(th.spent && th.kind === 'missile'));
+      if (death) updateDeath(death, dt);
 
       if (phase === 'dead') {
-        if (pt > T_DEATH) {
+        if (pt > DEATH_TIME[death.kind]) {
           setPhase('over');
           core.sfx('lose');
           core.gameOver(score);
@@ -135,13 +149,18 @@ export default {
       for (const th of threats) if (active(th) < 0) drawThreat(ctx, th, t, threats);
       const dead = phase === 'dead' || phase === 'over';
       const danger = !dead && threats.some((th) => onLine(th) && active(th) < 0);
-      drawShadow(ctx, GX + (px + 0.5) * CELL, GY + (py + 0.5) * CELL + 15, 12, 5);
-      drawStickman(ctx, {
-        x: GX + (px + 0.5) * CELL, y: GY + (py + 0.5) * CELL + 17, h: 34, t, flip,
-        pose: dead ? 'dead' : danger ? 'panic' : 'idle',
-        squash: dead ? 0.7 : squash, sweat: danger, color: C.ink,
-      });
+      if (death) {
+        drawDeath(ctx, death, 'floor', threats);
+        drawDeath(ctx, death, 'body', threats);
+      } else {
+        drawShadow(ctx, GX + (px + 0.5) * CELL, GY + (py + 0.5) * CELL + 15, 12, 5);
+        drawStickman(ctx, {
+          x: GX + (px + 0.5) * CELL, y: GY + (py + 0.5) * CELL + 17, h: 34, t, flip,
+          pose: danger ? 'panic' : 'idle', squash, sweat: danger, color: C.ink,
+        });
+      }
       for (const th of threats) if (active(th) >= 0) drawThreat(ctx, th, t, threats);
+      if (death) drawDeath(ctx, death, 'top', threats);
       ctx.restore();
       drawHud(ctx, score, levelLabel(level), Math.min(level, ORDER.length), wave);
       if (pop) drawPop(ctx, pop, t, W / 2, 70, 44);

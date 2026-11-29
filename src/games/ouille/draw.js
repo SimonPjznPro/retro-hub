@@ -21,7 +21,7 @@ const { img, ready } = loadImages({
 export { ready };
 
 // Centre (x, y) d'un point d'une ligne : a = position le long (cases), th.axis / th.index.
-function at(th, a) {
+export function at(th, a) {
   const along = a * CELL, across = (th.index + 0.5) * CELL;
   return th.axis === 'row' ? [GX + along, GY + across] : [GX + across, GY + along];
 }
@@ -252,14 +252,20 @@ function drawGunner(ctx, th, now) {
   const [x, y] = at(th, th.dir > 0 ? -RING / CELL / 2 : N + RING / CELL / 2);
   drawShadow(ctx, x, y + 11, 9, 4);
   drawStickman(ctx, { x, y: y + 13, h: 26, pose: e < 0 ? 'idle' : 'squash', t: now, flip: th.dir < 0, color: C.ink });
-  if (e >= 0 && e < 0.5) {
+  if (e >= 0 && e < 0.5 && !th.spent) {
+    // La balle : un petit éclat noir très rapide, avec un léger flou de mouvement.
     const [bx, by] = at(th, pos(th));
-    const g = ctx.createRadialGradient(bx, by, 0, bx, by, 9);
-    g.addColorStop(0, '#fff');
-    g.addColorStop(0.4, '#ffd23f');
-    g.addColorStop(1, 'rgba(255,120,0,0)');
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(angleOf(th));
+    const g = ctx.createLinearGradient(-22, 0, 0, 0);
+    g.addColorStop(0, 'rgba(20,20,24,0)');
+    g.addColorStop(1, 'rgba(20,20,24,.35)');
     ctx.fillStyle = g;
-    ctx.fillRect(bx - 9, by - 9, 18, 18);
+    ctx.fillRect(-22, -1, 22, 2);
+    ctx.fillStyle = '#121215';
+    ctx.fillRect(-5, -1.5, 7, 3);
+    ctx.restore();
   }
 }
 
