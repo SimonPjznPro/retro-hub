@@ -11,6 +11,7 @@
 // de toute façon. Passer en import() dynamique si le bundle dépasse quelques centaines de Ko.
 import coince from './games/coince/index.js';
 import ouille from './games/ouille/index.js';
+import naaan from './games/naaan/index.js';
 import labo from './games/labo/index.js';
 
-export const games = [coince, ouille, labo];
+export const games = [coince, ouille, naaan, labo];
