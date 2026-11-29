@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Fond plein (pas de transparence : requis pour l'icône maskable et iOS) -->
+  <rect width="512" height="512" fill="#16161d"/>
+  <!-- Stickman qui saute, bras en l'air -->
+  <g fill="none" stroke="#ffd23f" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="256" cy="150" r="44"/>
+    <path d="M256 194 L256 316"/>
+    <path d="M256 228 L190 166 M256 228 L322 166"/>
+    <path d="M256 316 L200 384 M256 316 L318 372"/>
+  </g>
+  <!-- Petits traits d'action -->
+  <g stroke="#ff5d73" stroke-width="16" stroke-linecap="round">
+    <path d="M146 120 L120 100 M366 120 L392 100 M140 250 L108 250 M372 250 L404 250"/>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+
+:root {
+  --bg: #16161d;
+  --fg: #f4f4f8;
+  --accent: #ffd23f;
+  --accent2: #ff5d73;
+  --card: #23232e;
+  color-scheme: dark;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.4 system-ui, -apple-system, sans-serif;
+  /* Pas de pull-to-refresh ni de rebond, pas de menu loupe / sélection au toucher */
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  /* manipulation : supprime le zoom double-tap tout en gardant le scroll du hub */
+  touch-action: manipulation;
+}
+
+#app {
+  min-height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Posée sur <body> pendant une partie : plus aucun geste natif */
+body.playing { overflow: hidden; touch-action: none; }
