@@ -1,10 +1,11 @@
 import { drawStickman } from '../../core/stickman.js';
 import { drawPop } from '../../core/pop.js';
-import { N, KINDS, unlocked, nextUnlock, active, covers, done, spawn, spawnDelay, maxThreats } from './threats.js';
+import { N, WAVES, ORDER, levelLabel, active, covers, done, makeWave } from './threats.js';
 import { W, H, CELL, GX, GY, C, drawBoard, drawThreat, drawHud } from './draw.js';
 
-// M. Ouille!! : survivre sur une grille balayée par des menaces annoncées par des flèches.
-// Un swipe = une case. Chaque menace esquivée = 1 point. Une seule touche = fin.
+// M. Ouille!! : survivre sur une grille balayée par des vagues de menaces annoncées par des
+// flèches. Un niveau par type de menace (6 vagues chacun), puis INFERNO. Un swipe = une case.
+// Score = vagues survécues. Une seule touche = fin.
 
 // Bruit joué quand la menace entre en jeu.
 const SOUNDS = {
@@ -16,6 +17,7 @@ const SOUNDS = {
   gunner: [{ type: 'noise', dur: 0.08, vol: 0.35 }, { freq: 900, to: 300, dur: 0.08, vol: 0.15 }],
 };
 const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+const T_BANNER = 1.3, T_GAP = 0.45, T_DEATH = 1;
 
 export default {
   id: 'ouille',
@@ -31,8 +33,8 @@ export default {
     ctx.scale(k, k);
     ctx.translate(20 - GX, 20 - GY);
     drawBoard(ctx);
-    drawThreat(ctx, { kind: 'rock', axis: 'row', index: 2, dir: 1, t: KINDS.rock.warn + 0.7 }, 0);
-    drawThreat(ctx, { kind: 'laser', axis: 'col', index: 4, dir: 1, t: KINDS.laser.warn + 0.05 }, 0);
+    drawThreat(ctx, { kind: 'rock', axis: 'row', index: 2, dir: 1, mul: 1, warn: 0, t: 0.7 }, 0);
+    drawThreat(ctx, { kind: 'laser', axis: 'col', index: 4, dir: 1, mul: 1, warn: 0, t: 0.05 }, 0);
     drawStickman(ctx, { x: GX + 1.5 * CELL, y: GY + 4.5 * CELL + 16, h: 34, pose: 'panic', t: 0.2, color: C.ink, ink: C.fg, sweat: true });
     ctx.restore();
   },
@@ -41,12 +43,18 @@ export default {
     const { ctx } = core;
     const player = { c: 2, r: 3 };
     let px = player.c, py = player.r; // position affichée (glisse vers la case)
-    let threats = [], score = 0, t = 0, nextSpawn = 1, dead = -1;
-    let squash = 1, flip = false, shake = 0, pop = null, known = unlocked(0).length;
+    let threats = [], score = 0, level = 0, wave = 0, t = 0;
+    let phase = 'banner', pt = 0; // banner -> wave -> gap -> wave ... -> banner (niveau suivant)
+    let squash = 1, flip = false, shake = 0, pop = { text: levelLabel(0), color: C.yellow, t0: 0 };
+
+    const setPhase = (p) => {
+      phase = p;
+      pt = 0;
+    };
 
     for (const [name, [dc, dr]] of Object.entries(DIRS)) {
       core.on(name, () => {
-        if (dead >= 0) return;
+        if (phase === 'dead' || phase === 'over') return;
         const c = player.c + dc, r = player.r + dr;
         if (c < 0 || c >= N || r < 0 || r >= N) {
           squash = 0.8;
@@ -65,55 +73,55 @@ export default {
     const along = (th) => (th.axis === 'row' ? player.c : player.r);
 
     function update(dt) {
+      if (phase === 'over') return;
       t += dt;
+      pt += dt;
       px += (player.c - px) * Math.min(1, dt * 30);
       py += (player.r - py) * Math.min(1, dt * 30);
       squash += (1 - squash) * Math.min(1, dt * 12);
       shake = Math.max(0, shake - dt * 30);
 
       for (const th of threats) {
-        const wasWaiting = active(th) < 0;
+        const waiting = active(th) < 0;
         th.t += dt;
-        if (wasWaiting && active(th) >= 0) {
+        if (waiting && active(th) >= 0) {
           core.sfx(SOUNDS[th.kind]);
           if (th.kind === 'laser' || th.kind === 'pillar') shake = Math.max(shake, 4);
         }
-        if (dead < 0 && onLine(th) && covers(th, along(th))) {
-          dead = 0;
+        if (phase === 'wave' && onLine(th) && covers(th, along(th))) {
+          setPhase('dead');
           shake = 14;
           pop = { text: 'OUILLE !', color: C.red, t0: t };
           core.sfx('hit');
           core.buzz(200);
         }
       }
-
-      // Menaces terminées : un point chacune si on est encore en vie.
-      const before = threats.length;
       threats = threats.filter((th) => !done(th));
-      if (dead < 0 && threats.length < before) {
-        score += before - threats.length;
-        core.sfx([{ freq: 1200, dur: 0.03, vol: 0.06 }]);
-        const now = unlocked(score).length;
-        if (now > known) {
-          known = now;
-          pop = { text: Object.values(KINDS)[now - 1].label + ' !', color: C.yellow, t0: t };
-          core.sfx('win');
-        }
-      }
 
-      if (dead >= 0) {
-        dead += dt;
-        if (dead > 1) {
-          dead = -Infinity; // une seule fois
+      if (phase === 'dead') {
+        if (pt > T_DEATH) {
+          setPhase('over');
           core.sfx('lose');
           core.gameOver(score);
         }
-        return;
-      }
-      nextSpawn -= dt;
-      if (nextSpawn <= 0 && threats.length < maxThreats(score)) {
-        threats.push(spawn(score, player));
-        nextSpawn = spawnDelay(score);
+      } else if (phase === 'banner' && pt > T_BANNER) {
+        threats = makeWave(level, wave, player);
+        setPhase('wave');
+      } else if (phase === 'wave' && threats.length === 0) {
+        // Vague survécue
+        score++;
+        wave++;
+        core.sfx([{ freq: 900, dur: 0.05, vol: 0.1 }, { freq: 1300, dur: 0.08, vol: 0.1, at: 0.05 }]);
+        if (wave === WAVES) {
+          level++;
+          wave = 0;
+          pop = { text: level < ORDER.length ? levelLabel(level) : 'INFERNO !', color: C.yellow, t0: t };
+          core.sfx('win');
+          setPhase('banner');
+        } else setPhase('gap');
+      } else if (phase === 'gap' && pt > T_GAP) {
+        threats = makeWave(level, wave, player);
+        setPhase('wave');
       }
     }
 
@@ -123,15 +131,16 @@ export default {
       drawBoard(ctx);
       // Les menaces actives passent devant le stickman, les alertes derrière.
       for (const th of threats) if (active(th) < 0) drawThreat(ctx, th, t);
-      const danger = threats.some((th) => onLine(th) && active(th) < 0);
+      const dead = phase === 'dead' || phase === 'over';
+      const danger = !dead && threats.some((th) => onLine(th) && active(th) < 0);
       drawStickman(ctx, {
         x: GX + (px + 0.5) * CELL, y: GY + (py + 0.5) * CELL + 17, h: 34, t, flip,
-        pose: dead >= 0 || dead === -Infinity ? 'dead' : danger ? 'panic' : 'idle',
-        squash: dead >= 0 ? 0.7 : squash, sweat: danger, color: C.ink, ink: C.fg,
+        pose: dead ? 'dead' : danger ? 'panic' : 'idle',
+        squash: dead ? 0.7 : squash, sweat: danger, color: C.ink, ink: C.fg,
       });
       for (const th of threats) if (active(th) >= 0) drawThreat(ctx, th, t);
       ctx.restore();
-      drawHud(ctx, score, nextUnlock(score));
+      drawHud(ctx, score, levelLabel(level), Math.min(level, ORDER.length), wave);
       if (pop) drawPop(ctx, pop, t, W / 2, 70, 44);
     }
 

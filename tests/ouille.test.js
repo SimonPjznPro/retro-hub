@@ -1,27 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { N, KINDS, unlocked, covers, done, spawn } from '../src/games/ouille/threats.js';
+import { N, KINDS, ORDER, covers, done, makeWave, waveParams } from '../src/games/ouille/threats.js';
 import ouille from '../src/games/ouille/index.js';
 
 const lcg = (s) => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
-const at = (kind, dir, t) => ({ kind, axis: 'row', index: 0, dir, t: KINDS[kind].warn + t });
+const at = (kind, dir, e) => ({ kind, axis: 'row', index: 0, dir, mul: 1, warn: 0.5, t: 0.5 + e });
 
 test('M. Ouille : rien ne touche pendant l\'avertissement', () => {
-  for (const kind of Object.keys(KINDS)) {
-    const th = { kind, axis: 'row', index: 0, dir: 1, t: KINDS[kind].warn - 0.01 };
-    for (let k = 0; k < N; k++) assert.equal(covers(th, k), false, kind);
-  }
+  for (const kind of ORDER) for (let k = 0; k < N; k++) assert.equal(covers(at(kind, 1, -0.01), k), false, kind);
 });
 
 test('M. Ouille : un projectile traverse toute la ligne puis se termine', () => {
   for (const kind of ['rock', 'cannon', 'missile', 'gunner']) {
     for (const dir of [1, -1]) {
       const hit = new Set();
-      let t = 0;
-      while (!done(at(kind, dir, t))) {
-        for (let k = 0; k < N; k++) if (covers(at(kind, dir, t), k)) hit.add(k);
-        t += 1 / 60;
-        assert.ok(t < 10, `${kind} ne finit jamais`);
+      let e = 0;
+      while (!done(at(kind, dir, e))) {
+        for (let k = 0; k < N; k++) if (covers(at(kind, dir, e), k)) hit.add(k);
+        e += 1 / 60;
+        assert.ok(e < 10, `${kind} ne finit jamais`);
       }
       assert.equal(hit.size, N, `${kind} dir ${dir} doit balayer toutes les cases`);
     }
@@ -33,49 +30,83 @@ test('M. Ouille : laser = toute la ligne, brièvement', () => {
   assert.ok(done(at('laser', 1, KINDS.laser.life + 0.01)));
 });
 
-test('M. Ouille : déblocage progressif et tirs visés', () => {
-  assert.deepEqual(unlocked(0), ['rock']);
-  assert.equal(unlocked(1000).length, Object.keys(KINDS).length);
-  const rand = lcg(3);
-  for (let i = 0; i < 300; i++) {
-    const th = spawn(1000, { c: 1, r: 4 }, rand);
-    assert.ok(th.index >= 0 && th.index < N);
-    if (KINDS[th.kind].aimed) assert.equal(th.index, th.axis === 'row' ? 4 : 1);
+test('M. Ouille : vagues équitables (une case sûre à 1-2 pas, la case du joueur menacée)', () => {
+  const rand = lcg(5);
+  for (let level = 0; level < 10; level++) {
+    for (let wave = 0; wave < 6; wave++) {
+      for (let n = 0; n < 40; n++) {
+        const player = { c: Math.floor(rand() * N), r: Math.floor(rand() * N) };
+        const ths = makeWave(level, wave, player, rand);
+        assert.equal(ths.length, waveParams(level, wave).count);
+        if (level < ORDER.length) assert.ok(ths.every((th) => th.kind === ORDER[level]));
+        const threatened = (c, r) => ths.some((th) => (th.axis === 'row' ? th.index === r : th.index === c));
+        assert.ok(threatened(player.c, player.r), 'le joueur doit bouger');
+        let safe = false;
+        for (let c = 0; c < N; c++) for (let r = 0; r < N; r++) {
+          const dist = Math.abs(c - player.c) + Math.abs(r - player.r);
+          if (dist <= 2 && !threatened(c, r)) safe = true;
+        }
+        assert.ok(safe, `aucune case sûre proche (niveau ${level}, vague ${wave})`);
+      }
+    }
   }
+});
+
+test('M. Ouille : les vagues grossissent et accélèrent', () => {
+  assert.ok(waveParams(0, 5).count > waveParams(0, 0).count);
+  assert.ok(waveParams(0, 5).mul > waveParams(0, 0).mul);
+  assert.ok(waveParams(3, 0).mul > waveParams(0, 0).mul);
 });
 
 // Partie simulée : faux core qui capture update() et les handlers.
 function play(bot) {
   const h = {};
-  let update, over = null;
+  let update, over = null, calls = 0;
   const core = {
     ctx: null, on: (type, fn) => (h[type] = fn), sfx() {}, buzz() {},
-    loop: { start: (u) => (update = u) }, gameOver: (s) => (over = s),
+    loop: { start: (u) => (update = u) }, gameOver: (s) => ((over = s), calls++),
   };
   const game = ouille.create(core);
   game.start();
-  for (let i = 0; i < 60 * 600 && over === null; i++) {
+  for (let i = 0; i < 60 * 900 && over === null; i++) {
     bot(game, h);
     update(1 / 60);
   }
+  for (let i = 0; i < 120; i++) update(1 / 60); // après la mort, plus rien ne doit se passer
+  assert.ok(calls <= 1, 'gameOver appelé plusieurs fois');
   return over;
 }
 
-test('M. Ouille : sans bouger on finit par perdre', () => {
-  assert.notEqual(play(() => {}), null);
+// Bot "humain" : vise la case non menacée la plus proche. Il lui faut `see` frames pour
+// repérer chaque nouvelle vague, puis `step` frames entre deux pas.
+function fleeBot(see, step) {
+  let wait = 0, prev = 0;
+  return (game, h) => {
+    if (game.threats.length && !prev) wait = see;
+    prev = game.threats.length;
+    if (--wait > 0) return;
+    const { c, r } = game.player;
+    const threatened = (cc, rr) => game.threats.some((th) => (th.axis === 'row' ? rr === th.index : cc === th.index));
+    if (!threatened(c, r)) return;
+    let best = null;
+    for (let cc = 0; cc < N; cc++) for (let rr = 0; rr < N; rr++) {
+      const d = Math.abs(cc - c) + Math.abs(rr - r);
+      if (!threatened(cc, rr) && (!best || d < best.d)) best = { cc, rr, d };
+    }
+    if (!best) return;
+    if (best.cc !== c) h[best.cc > c ? 'right' : 'left']();
+    else h[best.rr > r ? 'down' : 'up']();
+    wait = step;
+  };
+}
+
+test('M. Ouille : sans bouger on perd dès la première vague', () => {
+  assert.equal(play(() => {}), 0);
 });
 
-test('M. Ouille : un bot qui fuit les lignes menacées tient bien plus longtemps', () => {
-  const idle = play(() => {});
-  // Bot simple : si sa case est sur une ligne menacée, va vers la case voisine la plus sûre.
-  const score = play((game, h) => {
-    const { c, r } = game.player;
-    const danger = (cc, rr) => game.threats.filter((th) => (th.axis === 'row' ? rr === th.index : cc === th.index)).length;
-    if (!danger(c, r)) return;
-    const moves = [['left', c - 1, r], ['right', c + 1, r], ['up', c, r - 1], ['down', c, r + 1]]
-      .filter(([, cc, rr]) => cc >= 0 && cc < N && rr >= 0 && rr < N)
-      .sort((a, b) => danger(a[1], a[2]) - danger(b[1], b[2]));
-    if (danger(moves[0][1], moves[0][2]) < danger(c, r)) h[moves[0][0]]();
-  });
-  assert.ok(score > idle + 5, `bot ${score} vs immobile ${idle}`);
+test('M. Ouille : un bot qui fuit passe plusieurs vagues', () => {
+  // Réflexes humains (≈ 340 ms pour repérer, 180 ms par pas) : passe les premiers niveaux,
+  // mais finit toujours par perdre (pas de partie infinie).
+  const score = play(fleeBot(21, 11));
+  assert.ok(score !== null && score >= 12, `score ${score}`);
 });

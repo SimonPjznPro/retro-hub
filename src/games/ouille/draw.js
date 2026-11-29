@@ -1,4 +1,4 @@
-import { N, KINDS, active, pos, pillarExt } from './threats.js';
+import { N, KINDS, WAVES, active, pos, pillarExt } from './threats.js';
 import { drawStickman } from '../../core/stickman.js';
 
 // Dessin de M. Ouille : plateau, flèches d'alerte, menaces.
@@ -103,7 +103,7 @@ function drawRock(ctx, th, iron) {
 
 function drawLaser(ctx, th) {
   const e = active(th);
-  const fade = 1 - e / KINDS.laser.life;
+  const fade = 1 - e / (KINDS.laser.life / th.mul);
   const [x0, y0] = at(th, -RING / CELL), [x1, y1] = at(th, N + RING / CELL);
   ctx.lineCap = 'butt';
   for (const [w, color] of [[CELL * 0.9, C.yellow], [CELL * 0.45, '#ffffff']]) {
@@ -197,25 +197,26 @@ export function drawThreat(ctx, th, now) {
   else drawGunner(ctx, th, now);
 }
 
-// Panneaux latéraux : score à gauche, prochain déblocage à droite.
-export function drawHud(ctx, score, next) {
+// Panneaux latéraux : score à gauche, niveau et vagues à droite.
+export function drawHud(ctx, score, label, level, wave) {
+  const lx = GX / 2 - 10, rx = W - GX / 2 + 10;
   ctx.fillStyle = C.fg;
   ctx.textAlign = 'center';
   ctx.font = '900 56px system-ui, sans-serif';
-  ctx.fillText(score, GX / 2 - 10, H / 2 + 10);
+  ctx.fillText(score, lx, H / 2 + 10);
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.globalAlpha = 0.6;
-  ctx.fillText('ESQUIVES', GX / 2 - 10, H / 2 + 32);
-  if (next) {
-    ctx.fillText('PROCHAIN', W - GX / 2 + 10, H / 2 - 8);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = C.yellow;
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    ctx.fillText(next.label, W - GX / 2 + 10, H / 2 + 14);
-    ctx.fillStyle = C.fg;
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.globalAlpha = 0.6;
-    ctx.fillText(`à ${next.unlock}`, W - GX / 2 + 10, H / 2 + 32);
-  }
+  ctx.fillText('VAGUES', lx, H / 2 + 32);
+  ctx.fillText(`NIVEAU ${level + 1}`, rx, H / 2 - 22);
   ctx.globalAlpha = 1;
+  ctx.fillStyle = C.yellow;
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillText(label, rx, H / 2);
+  // Une pastille par vague : pleine = passée
+  for (let i = 0; i < WAVES; i++) {
+    ctx.fillStyle = i < wave ? C.yellow : 'rgb(255 255 255 / .2)';
+    ctx.beginPath();
+    ctx.arc(rx + (i - (WAVES - 1) / 2) * 14, H / 2 + 22, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }

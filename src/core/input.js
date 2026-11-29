@@ -44,14 +44,13 @@ export function createInput(el, signal, toLocal = (x, y) => ({ x, y })) {
     emit('press', toLocal(e.clientX, e.clientY));
   }, opt);
 
-  // Le swipe part pendant le mouvement, sans attendre le relâchement.
+  // Le swipe part pendant le mouvement, sans attendre le relâchement. Un seul par geste :
+  // un swipe long ne doit pas faire avancer de plusieurs cases.
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== id) return;
+    if (e.pointerId !== id || swiped) return;
     const dir = swipeDir(e.clientX - ox, e.clientY - oy);
     if (!dir) return;
     swiped = true;
-    ox = e.clientX; // réarme : on peut enchaîner plusieurs swipes sans lever le doigt
-    oy = e.clientY;
     emit(dir);
   }, opt);
 

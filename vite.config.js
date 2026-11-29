@@ -5,6 +5,8 @@ import { qrcode } from 'vite-plugin-qrcode';
 // En build : servi depuis https://<user>.github.io/retro-hub/ ; en dev : racine.
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/retro-hub/' : '/',
+  // Date du build, affichée dans le hub : permet de vérifier qu'une mise à jour est arrivée.
+  define: { __BUILD__: JSON.stringify(new Date().toISOString()) },
   // host: true = accessible depuis le téléphone sur le même Wi-Fi
   server: { host: true },
   preview: { host: true },

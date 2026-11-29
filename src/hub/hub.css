@@ -27,3 +27,6 @@
 .hub-best { opacity: .7; }
 .hub-badge { padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--bg); }
 .hub-badge.multi { background: var(--accent2); }
+
+.hub-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px 32px; font-size: .8rem; opacity: .6; }
+.hub-foot button { padding: 6px 14px; border: 1px solid currentColor; border-radius: 99px; background: none; color: inherit; font: inherit; }

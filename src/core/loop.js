@@ -3,9 +3,10 @@
 export const STEP = 1000 / 60;
 
 // Consomme le temps écoulé par pas fixes ; renvoie le reste accumulé.
-export function consume(acc, dt, update) {
+// running() : permet de s'arrêter net si le jeu a appelé stop() pendant un update (game over).
+export function consume(acc, dt, update, running = () => true) {
   acc += Math.min(dt, 250); // plafond : pas d'avalanche de mises à jour après une coupure
-  while (acc >= STEP) {
+  while (acc >= STEP && running()) {
     update(STEP / 1000);
     acc -= STEP;
   }
@@ -16,10 +17,10 @@ export function createLoop() {
   let raf = 0, last = 0, acc = 0, update, render;
 
   function frame(now) {
-    acc = consume(acc, now - last, update);
+    acc = consume(acc, now - last, update, () => raf !== 0);
     last = now;
     render(acc / STEP); // alpha (0..1) pour interpoler si besoin
-    raf = requestAnimationFrame(frame);
+    if (raf) raf = requestAnimationFrame(frame); // sinon stop() a été appelé pendant update
   }
 
   return {

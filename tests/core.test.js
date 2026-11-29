@@ -17,6 +17,12 @@ test('boucle : un gros trou (onglet en arrière-plan) est plafonné à 250 ms', 
   assert.equal(n, 15);
 });
 
+test('boucle : un stop() pendant un update coupe les mises à jour suivantes', () => {
+  let n = 0, running = true;
+  consume(0, 100, () => { n++; running = false; }, () => running);
+  assert.equal(n, 1);
+});
+
 test('swipe : direction dominante, rien sous le seuil', () => {
   assert.equal(swipeDir(30, 5), 'right');
   assert.equal(swipeDir(-30, 10), 'left');
