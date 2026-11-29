@@ -1,6 +1,6 @@
-import { TILE } from './map.js';
-import { P } from './sim.js';
-import { drawStickman } from '../../core/stickman.js';
+import { TILE, CRATE } from './map.js';
+import { P } from './physics.js';
+import { WEAPONS, shoulder } from './combat.js';
 
 // Dessin de Doodle Brigade, style "gribouillis sur cahier" : papier quadrillé, décors cernés d'encre.
 export const W = 640, H = 360;
@@ -8,16 +8,18 @@ export const W = 640, H = 360;
 export const ZOOM = 1.35;
 export const VW = W / ZOOM, VH = H / ZOOM;
 export const C = {
-  paper: '#f7f3e8', grid: '#d6e4f0', margin: '#f2b8b8',
+  paper: '#f7f3e8', grid: '#d6e4f0',
   block: '#d9cfb8', hatch: '#b9ad92', ink: '#1d1d27', grass: '#7bc47f',
-  flame: '#ff9f1c', flame2: '#ffd23f', fuel: '#4cc9f0', red: '#ff3b4f',
+  crate: '#e0a95f', crateDark: '#9c6b2f',
+  flame: '#ff9f1c', flame2: '#ffd23f', fuel: '#4cc9f0', red: '#ff3b4f', hp: '#80ed99',
 };
+// Une couleur par soldat (le joueur en encre noire, les autres en couleur)
+export const TEAM = ['#1d1d27', '#e63946', '#2a9d8f', '#7b2cbf', '#f4a261', '#3a86ff'];
 
 // cam = coin haut-gauche de la vue, en coordonnées du monde. À appeler sous ctx.scale(ZOOM).
 export function drawWorld(ctx, map, cam) {
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, VW, VH);
-  // Quadrillage du cahier (attaché au monde : on sent le déplacement)
   ctx.strokeStyle = C.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -27,29 +29,42 @@ export function drawWorld(ctx, map, cam) {
 
   const i0 = Math.floor(cam.x / TILE), i1 = Math.ceil((cam.x + VW) / TILE);
   const j0 = Math.floor(cam.y / TILE), j1 = Math.ceil((cam.y + VH) / TILE);
-  const solid = (i, j) => i < 0 || j < 0 || i >= map.cols || j >= map.rows || map.solid[j * map.cols + i];
+  const wall = (i, j) => map.tile(i, j) === 1;
 
-  // Blocs : fond + hachures
   for (let j = j0; j < j1; j++) {
     for (let i = i0; i < i1; i++) {
-      if (!solid(i, j)) continue;
-      const x = i * TILE - cam.x, y = j * TILE - cam.y;
-      ctx.fillStyle = C.block;
-      ctx.fillRect(x, y, TILE, TILE);
-      ctx.strokeStyle = C.hatch;
-      ctx.beginPath();
-      ctx.moveTo(x, y + TILE);
-      ctx.lineTo(x + TILE, y);
-      ctx.stroke();
+      const t = map.tile(i, j), x = i * TILE - cam.x, y = j * TILE - cam.y;
+      if (t === CRATE) {
+        // Caisse : planches + croix, se fissure quand elle est abîmée
+        ctx.fillStyle = C.crate;
+        ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        ctx.strokeStyle = C.crateDark;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + 3);
+        ctx.lineTo(x + TILE - 3, y + TILE - 3);
+        if (map.hp[j * map.cols + i] < 25) (ctx.moveTo(x + TILE - 4, y + 4), ctx.lineTo(x + 8, y + 12));
+        ctx.stroke();
+      } else if (t) {
+        ctx.fillStyle = C.block;
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = C.hatch;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y + TILE);
+        ctx.lineTo(x + TILE, y);
+        ctx.stroke();
+      }
     }
   }
-  // Contours à l'encre, seulement sur les bords exposés ; herbe sur le dessus
+  // Contours à l'encre des murs, sur les bords exposés ; herbe sur le dessus
   ctx.lineCap = 'round';
   for (let j = j0; j < j1; j++) {
     for (let i = i0; i < i1; i++) {
-      if (!solid(i, j)) continue;
+      if (!wall(i, j)) continue;
       const x = i * TILE - cam.x, y = j * TILE - cam.y;
-      if (!solid(i, j - 1)) {
+      if (!map.isSolid(i, j - 1)) {
         ctx.strokeStyle = C.grass;
         ctx.lineWidth = 5;
         ctx.beginPath();
@@ -60,85 +75,247 @@ export function drawWorld(ctx, map, cam) {
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      if (!solid(i, j - 1)) (ctx.moveTo(x, y), ctx.lineTo(x + TILE, y));
-      if (!solid(i, j + 1)) (ctx.moveTo(x, y + TILE), ctx.lineTo(x + TILE, y + TILE));
-      if (!solid(i - 1, j)) (ctx.moveTo(x, y), ctx.lineTo(x, y + TILE));
-      if (!solid(i + 1, j)) (ctx.moveTo(x + TILE, y), ctx.lineTo(x + TILE, y + TILE));
+      if (!wall(i, j - 1)) (ctx.moveTo(x, y), ctx.lineTo(x + TILE, y));
+      if (!wall(i, j + 1)) (ctx.moveTo(x, y + TILE), ctx.lineTo(x + TILE, y + TILE));
+      if (!wall(i - 1, j)) (ctx.moveTo(x, y), ctx.lineTo(x, y + TILE));
+      if (!wall(i + 1, j)) (ctx.moveTo(x + TILE, y), ctx.lineTo(x + TILE, y + TILE));
       ctx.stroke();
     }
   }
 }
 
-// Soldat : stickman + jetpack dans le dos + arme pointée vers la visée.
-export function drawSoldier(ctx, p, cam, t, color = C.ink) {
+const line = (ctx, x0, y0, x1, y1) => (ctx.moveTo(x0, y0), ctx.lineTo(x1, y1));
+
+// Arme vue de profil, posée le long de la visée : (x, y) = poignée.
+function drawGun(ctx, kind, x, y, aim) {
+  const len = WEAPONS[kind].len;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(aim);
+  if (Math.cos(aim) < 0) ctx.scale(1, -1); // jamais à l'envers
+  ctx.fillStyle = C.ink;
+  ctx.fillRect(-3, -2.5, len + 3, kind === 'bazooka' ? 6 : 4);
+  if (kind === 'bazooka') ctx.fillRect(len - 2, -4, 5, 9);
+  if (kind === 'sniper') ctx.fillRect(4, -6, 7, 3); // lunette
+  if (kind === 'smg') ctx.fillRect(4, 1, 3, 6); // chargeur
+  ctx.fillRect(-1, 0, 3, 5); // crosse / poignée
+  ctx.restore();
+}
+
+// Soldat : le corps suit le déplacement (p.dir), la tête et les mains suivent la visée (p.aim).
+export function drawSoldier(ctx, p, cam, t, color = C.ink, name = null) {
+  if (!p.alive) return;
   const x = p.x - cam.x, y = p.y - cam.y;
-  const face = Math.cos(p.aim) >= 0 ? 1 : -1;
-  const shoulderY = y - P.h * 0.7;
+  const ink = p.hurt > 0 ? C.red : color;
+  const hip = y - 13, neck = y - 24, sh = shoulder(p).y - cam.y;
+  const lean = Math.max(-0.25, Math.min(0.25, p.vx / 800));
+  const nx = x + lean * 11;
 
-  // Jetpack (derrière le corps) + flamme
-  ctx.fillStyle = '#6b7280';
-  ctx.strokeStyle = C.ink;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(x - face * 9 - 4, shoulderY - 2, 8, 14, 2);
-  ctx.fill();
-  ctx.stroke();
-  if (p.flying) {
-    const len = 10 + Math.sin(t * 60) * 4;
-    for (const [w, c] of [[5, C.flame], [2.5, C.flame2]]) {
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.moveTo(x - face * 9 - w, shoulderY + 12);
-      ctx.lineTo(x - face * 9 + w, shoulderY + 12);
-      ctx.lineTo(x - face * 9, shoulderY + 12 + len * (w / 5));
-      ctx.fill();
-    }
-  }
+  // Jambes : foulée au sol, groupées en l'air
+  let a1, a2;
+  if (p.onGround && Math.abs(p.vx) > 25) {
+    const s = Math.sin(p.x / 9);
+    a1 = s * 0.6;
+    a2 = -s * 0.6;
+  } else if (p.flying) (a1 = 0.08, a2 = -0.08);
+  else (a1 = 0.35 * p.dir, a2 = -0.1 * p.dir);
+  const foot = (a) => [x + Math.sin(a) * 13, hip + Math.cos(a) * 13];
+  const [f1x, f1y] = foot(a1), [f2x, f2y] = foot(a2);
 
-  const moving = Math.abs(p.vx) > 25;
-  const pose = !p.onGround ? 'jump' : moving ? 'run' : 'idle';
-  drawStickman(ctx, { x, y, h: 34, pose, t, flip: face < 0, color, ink: C.paper });
-
-  // Arme : du bras vers la visée
-  const gx = x + Math.cos(p.aim) * 18, gy = shoulderY + Math.sin(p.aim) * 18;
-  ctx.strokeStyle = C.ink;
+  ctx.strokeStyle = ink;
   ctx.lineCap = 'round';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(x, shoulderY);
-  ctx.lineTo(gx, gy);
+  line(ctx, x, hip, f1x, f1y);
+  line(ctx, x, hip, f2x, f2y);
+  line(ctx, x, hip, nx, neck);
   ctx.stroke();
-  ctx.lineWidth = 5;
+
+  // Bottes + petits jets dessous quand il vole
+  for (const [fx, fy] of [[f1x, f1y], [f2x, f2y]]) {
+    ctx.fillStyle = '#4b5563';
+    ctx.fillRect(fx - 3 + p.dir, fy - 2, 7, 4);
+    if (p.flying) {
+      const len = 7 + Math.sin(t * 70 + fx) * 3;
+      for (const [w, c] of [[3, C.flame], [1.5, C.flame2]]) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(fx - w + p.dir, fy + 2);
+        ctx.lineTo(fx + w + p.dir, fy + 2);
+        ctx.lineTo(fx + p.dir, fy + 2 + len * (w / 3));
+        ctx.fill();
+      }
+    }
+  }
+
+  // Bras et arme : vers la visée
+  const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
+  const hx = nx + ca * 9, hy = sh + sa * 9; // main sur la poignée
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(gx - Math.cos(p.aim) * 6, gy - Math.sin(p.aim) * 6);
-  ctx.lineTo(gx + Math.cos(p.aim) * 4, gy + Math.sin(p.aim) * 4);
+  line(ctx, nx, sh, hx, hy);
+  line(ctx, nx, sh, nx + ca * 15, sh + sa * 15); // seconde main plus loin sur l'arme
   ctx.stroke();
+  drawGun(ctx, p.weapon, hx, hy, p.aim);
+
+  // Tête : les yeux regardent la visée
+  const hcx = nx, hcy = neck - 6;
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(hcx, hcy, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  const ex = hcx + ca * 2.6, ey = hcy + sa * 2.6, px = -sa * 2, py = ca * 2;
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(ex + px * k, ey + py * k, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (name) {
+    ctx.fillStyle = color;
+    ctx.font = 'bold 9px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(name, x, y - 46);
+    ctx.fillStyle = 'rgb(0 0 0 / .2)';
+    ctx.fillRect(x - 12, y - 42, 24, 3);
+    ctx.fillStyle = p.hp > 35 ? C.hp : C.red;
+    ctx.fillRect(x - 12, y - 42, (24 * p.hp) / 100, 3);
+  }
+}
+
+export function drawProjectiles(ctx, world, cam) {
+  for (const b of world.bullets) {
+    const x = b.x - cam.x, y = b.y - cam.y, sp = Math.hypot(b.vx, b.vy);
+    if (b.weapon === 'bazooka') {
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = C.flame;
+      ctx.beginPath();
+      ctx.arc(x - (b.vx / sp) * 6, y - (b.vy / sp) * 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Trait d'encre dans le sens du tir
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = b.weapon === 'sniper' ? 2.5 : 2;
+      ctx.beginPath();
+      line(ctx, x, y, x - (b.vx / sp) * 8, y - (b.vy / sp) * 8);
+      ctx.stroke();
+    }
+  }
+  for (const g of world.grenades) {
+    const x = g.x - cam.x, y = g.y - cam.y;
+    ctx.fillStyle = '#3f6212';
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (g.fuse < 0.6 && Math.sin(g.fuse * 40) > 0) {
+      ctx.fillStyle = C.red; // clignote juste avant d'exploser
+      ctx.beginPath();
+      ctx.arc(x, y - 5, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+export function drawPickups(ctx, world, cam, t) {
+  for (const k of world.pickups) {
+    if (k.wait > 0) continue;
+    const x = k.x - cam.x, y = k.y - cam.y - 10 + Math.sin(t * 3 + k.x) * 2;
+    ctx.fillStyle = 'rgb(255 210 63 / .45)';
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    drawGun(ctx, k.weapon, x - WEAPONS[k.weapon].len / 2, y, 0);
+  }
+}
+
+// Particules (côté affichage seulement) : étincelles, débris, fumée, taches d'encre.
+export function drawParticles(ctx, parts, cam) {
+  for (const q of parts) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, q.life / q.max));
+    ctx.fillStyle = q.color;
+    ctx.beginPath();
+    ctx.arc(q.x - cam.x, q.y - cam.y, q.size * (q.grow ? 1 + (1 - q.life / q.max) * 2 : 1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // Ligne de visée en pointillés (quand on vise avec le stick droit).
-export function drawAimLine(ctx, p, cam) {
-  const x = p.x - cam.x, y = p.y - cam.y - P.h * 0.7;
-  ctx.strokeStyle = 'rgb(255 59 79 / .55)';
+export function drawAimLine(ctx, p, cam, firing) {
+  const s = shoulder(p), x = s.x - cam.x, y = s.y - cam.y;
+  ctx.strokeStyle = firing ? 'rgb(255 59 79 / .8)' : 'rgb(255 59 79 / .45)';
   ctx.lineWidth = 2;
   ctx.setLineDash([4, 6]);
   ctx.beginPath();
-  ctx.moveTo(x + Math.cos(p.aim) * 26, y + Math.sin(p.aim) * 26);
-  ctx.lineTo(x + Math.cos(p.aim) * 160, y + Math.sin(p.aim) * 160);
+  line(ctx, x + Math.cos(p.aim) * 30, y + Math.sin(p.aim) * 30, x + Math.cos(p.aim) * 170, y + Math.sin(p.aim) * 170);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
-export function drawFuel(ctx, fuel) {
-  ctx.fillStyle = 'rgb(29 29 39 / .75)';
+// HUD (échelle 1) : vie, carburant, arme et munitions, grenades, scores.
+export function drawHud(ctx, me, scores, killsToWin) {
+  const bar = (y, v, color, label) => {
+    ctx.fillStyle = 'rgb(29 29 39 / .75)';
+    ctx.beginPath();
+    ctx.roundRect(12, y, 130, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(15, y + 3, 124 * Math.max(0, v), 12, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 20, y + 12.5);
+  };
+  bar(10, me.hp / 100, me.hp > 35 ? C.hp : C.red, 'VIE');
+  bar(32, me.fuel, me.fuel < 0.25 ? C.red : C.fuel, 'BOTTES');
+  ctx.fillStyle = C.ink;
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  const w = WEAPONS[me.weapon];
+  ctx.fillText(`${w.name}${me.ammo > 0 ? ` · ${me.ammo}` : ''}`, 14, 66);
+  for (let i = 0; i < me.grenades; i++) {
+    ctx.fillStyle = '#3f6212';
+    ctx.beginPath();
+    ctx.arc(19 + i * 13, 78, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Scores, du meilleur au moins bon
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  scores.forEach(([name, kills, color], i) => {
+    ctx.fillStyle = color;
+    ctx.fillText(`${name}  ${kills}`, W - 64, 20 + i * 14);
+  });
+  ctx.fillStyle = C.ink;
+  ctx.globalAlpha = 0.5;
+  ctx.fillText(`${killsToWin} pour gagner`, W - 64, 20 + scores.length * 14);
+  ctx.globalAlpha = 1;
+}
+
+export function drawGrenadeButton(ctx, x, y, r, count, pressed) {
+  ctx.globalAlpha = count ? (pressed ? 0.75 : 0.45) : 0.15;
+  ctx.fillStyle = C.ink;
   ctx.beginPath();
-  ctx.roundRect(12, 12, 130, 22, 11);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = fuel < 0.25 ? C.red : C.fuel;
+  ctx.fillStyle = '#3f6212';
   ctx.beginPath();
-  ctx.roundRect(16, 16, 122 * fuel, 14, 7);
+  ctx.arc(x, y + 2, r * 0.38, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillRect(x - 2, y - r * 0.5, 4, 5);
+  ctx.globalAlpha = 1;
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 10px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('JETPACK', 20, 27);
+  ctx.textAlign = 'center';
+  ctx.fillText(count, x + r * 0.6, y + r * 0.75);
 }
+

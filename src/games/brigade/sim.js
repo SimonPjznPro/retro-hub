@@ -1,82 +1,73 @@
-import { TILE } from './map.js';
+import { TILE, PICKUPS } from './map.js';
+import { P, stepBody } from './physics.js';
+import { WEAPONS, GRENADE, fire, throwGrenade, stepBullets, stepGrenades, stepPickups } from './combat.js';
+
+export { P } from './physics.js';
 
 // Simulation de Doodle Brigade (logique pure, testée dans tests/brigade.test.js).
 // Le même code tournera chez l'hôte en multi : step(world, inputs, dt) fait avancer le monde.
 //
-// Entrées d'un joueur : { mx: -1..1 (déplacement), fly: bool (jetpack), aim: angle en radians }.
-// Position d'un joueur = milieu de ses pieds (x, y).
+// Entrées d'un joueur : { mx: -1..1, fly: bool (bottes), aim: angle (rad), fire: bool, grenade: bool }.
+// world.events : ce qui s'est passé (tirs, explosions, morts…), à vider par l'affichage.
+const HP = 100, REGEN_DELAY = 3, REGEN = 12;
 
-export const P = {
-  w: 14, h: 30, // boîte de collision
-  run: 190, groundAccel: 1600, airAccel: 800,
-  gravity: 950, maxFall: 560,
-  thrust: 1900, maxRise: 280, // jetpack : plus fort que la gravité
-  fuelUse: 0.38, fuelRegenGround: 0.7, fuelRegenAir: 0.12, // en "réservoirs" par seconde
-};
+export function createWorld(map, rand = Math.random) {
+  return {
+    map, rand, time: 0,
+    players: new Map(), bullets: [], grenades: [], events: [],
+    pickups: PICKUPS.map(([i, j, weapon]) => ({ x: i * TILE + TILE / 2, y: j * TILE, weapon, wait: 0 })),
+  };
+}
 
-export function createWorld(map) {
-  return { map, players: new Map(), time: 0 };
+function reset(p, spawn) {
+  Object.assign(p, {
+    x: spawn.x, y: spawn.y, vx: 0, vy: 0, fuel: 1, onGround: false, flying: false,
+    hp: HP, alive: true, respawn: 0, hurt: 0, lastHit: -99,
+    weapon: 'pistol', ammo: WEAPONS.pistol.ammo, cool: 0, grenades: GRENADE.count, grenadeHeld: false,
+  });
 }
 
 export function addPlayer(world, id, spawnIndex = world.players.size) {
-  const s = world.map.spawns[spawnIndex % world.map.spawns.length];
-  const p = { id, x: s.x, y: s.y, vx: 0, vy: 0, fuel: 1, onGround: false, flying: false, aim: 0 };
+  const p = { id, aim: 0, dir: 1, kills: 0, deaths: 0 };
+  reset(p, world.map.spawns[spawnIndex % world.map.spawns.length]);
   world.players.set(id, p);
   return p;
 }
 
-// La boîte du joueur chevauche-t-elle une tuile pleine ?
-function hitsWall(map, x, y) {
-  const i0 = Math.floor((x - P.w / 2) / TILE), i1 = Math.floor((x + P.w / 2 - 0.001) / TILE);
-  const j0 = Math.floor((y - P.h) / TILE), j1 = Math.floor((y - 0.001) / TILE);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (map.isSolid(i, j)) return true;
-  return false;
+// Réapparition au point le plus éloigné des adversaires vivants.
+function bestSpawn(world, p) {
+  const others = [...world.players.values()].filter((q) => q !== p && q.alive);
+  const score = (s) => Math.min(Infinity, ...others.map((q) => Math.hypot(q.x - s.x, q.y - s.y)));
+  return world.map.spawns.reduce((a, b) => (score(b) > score(a) ? b : a));
 }
 
-// Déplace sur un axe puis recule jusqu'au contact. Les vitesses restent < 1 tuile par pas
-// (560 px/s / 60 = 9 px < 20), donc pas de risque de traverser un mur.
-function moveAxis(map, p, axis, d) {
-  if (!d) return false;
-  p[axis] += d;
-  if (!hitsWall(map, p.x, p.y)) return false;
-  const dir = Math.sign(d);
-  if (axis === 'x') {
-    const edge = dir > 0 ? p.x + P.w / 2 : p.x - P.w / 2;
-    p.x = dir > 0 ? Math.floor(edge / TILE) * TILE - P.w / 2 : Math.ceil(edge / TILE) * TILE + P.w / 2;
-  } else {
-    p.y = dir > 0 ? Math.floor(p.y / TILE) * TILE : Math.ceil((p.y - P.h) / TILE) * TILE + P.h;
+function stepPlayer(world, p, input, dt) {
+  if (!p.alive) {
+    if ((p.respawn -= dt) <= 0) {
+      reset(p, bestSpawn(world, p));
+      world.events.push({ type: 'spawn', id: p.id, x: p.x, y: p.y });
+    }
+    return;
   }
-  return true;
-}
+  p.aim = input.aim ?? p.aim;
+  stepBody(world.map, p, input, dt);
+  p.hurt = Math.max(0, p.hurt - dt);
+  if (world.time - p.lastHit > REGEN_DELAY) p.hp = Math.min(HP, p.hp + REGEN * dt);
 
-function stepPlayer(map, p, input, dt) {
-  const { mx = 0, fly = false, aim = p.aim } = input ?? {};
-  p.aim = aim;
-
-  // Course : on accélère vers la vitesse visée (plus mollement en l'air).
-  const target = Math.max(-1, Math.min(1, mx)) * P.run;
-  const accel = (p.onGround ? P.groundAccel : P.airAccel) * dt;
-  p.vx += Math.max(-accel, Math.min(accel, target - p.vx));
-
-  // Jetpack
-  p.flying = fly && p.fuel > 0;
-  if (p.flying) {
-    p.vy = Math.max(-P.maxRise, p.vy - P.thrust * dt);
-    p.fuel = Math.max(0, p.fuel - P.fuelUse * dt);
-  } else {
-    p.fuel = Math.min(1, p.fuel + (p.onGround ? P.fuelRegenGround : P.fuelRegenAir) * dt);
-  }
-  p.vy = Math.min(P.maxFall, p.vy + P.gravity * dt);
-
-  if (moveAxis(map, p, 'x', p.vx * dt)) p.vx = 0;
-  const falling = p.vy > 0;
-  const hitY = moveAxis(map, p, 'y', p.vy * dt);
-  if (hitY) p.vy = 0;
-  p.onGround = (hitY && falling) || (p.vy === 0 && hitsWall(map, p.x, p.y + 1));
+  p.cool -= dt;
+  if (input.fire && p.cool <= 0) fire(world, p);
+  // Grenade : une par appui (il faut relâcher pour relancer)
+  if (input.grenade && !p.grenadeHeld && p.grenades > 0) throwGrenade(world, p);
+  p.grenadeHeld = !!input.grenade;
+  // Tombé hors de la carte (ne devrait pas arriver) : on le remet en jeu
+  if (p.y > world.map.h + 100) reset(p, bestSpawn(world, p));
 }
 
 // inputs : Map id -> entrées du joueur.
 export function step(world, inputs, dt) {
   world.time += dt;
-  for (const p of world.players.values()) stepPlayer(world.map, p, inputs.get(p.id), dt);
+  for (const p of world.players.values()) stepPlayer(world, p, inputs.get(p.id) ?? {}, dt);
+  stepBullets(world, dt);
+  stepGrenades(world, dt);
+  stepPickups(world, dt);
 }

@@ -5,13 +5,15 @@
 // stick = { active, x, y (-1..1), ox, oy (centre, coordonnées du jeu) }
 export const STICK_R = 46; // rayon de course du stick (unités du jeu)
 
-export function createSticks(el, signal, toLocal, width) {
+// exclude(p) : zones (boutons) où un doigt posé ne doit pas créer de stick.
+export function createSticks(el, signal, toLocal, width, exclude = () => false) {
   const make = () => ({ id: null, active: false, x: 0, y: 0, ox: 0, oy: 0 });
   const sticks = { left: make(), right: make() };
   const opt = { signal };
 
   el.addEventListener('pointerdown', (e) => {
     const p = toLocal(e.clientX, e.clientY);
+    if (exclude(p)) return;
     const s = p.x < width / 2 ? sticks.left : sticks.right;
     if (s.id !== null) return;
     Object.assign(s, { id: e.pointerId, active: true, x: 0, y: 0, ox: p.x, oy: p.y });
@@ -37,7 +39,8 @@ export function createSticks(el, signal, toLocal, width) {
 }
 
 // Dessin : socle + bouton. Inactif : fantôme à l'emplacement conseillé, avec une étiquette.
-export function drawStick(ctx, s, ghostX, ghostY, label) {
+// ring (0..1) : dessine un anneau à cette distance (ex. seuil de tir).
+export function drawStick(ctx, s, ghostX, ghostY, label, ring = 0) {
   const ox = s.active ? s.ox : ghostX, oy = s.active ? s.oy : ghostY;
   ctx.save();
   ctx.globalAlpha = s.active ? 0.35 : 0.15;
@@ -45,6 +48,16 @@ export function drawStick(ctx, s, ghostX, ghostY, label) {
   ctx.beginPath();
   ctx.arc(ox, oy, STICK_R, 0, Math.PI * 2);
   ctx.fill();
+  if (ring) {
+    ctx.globalAlpha = s.active ? 0.6 : 0.25;
+    ctx.strokeStyle = '#ff3b4f';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(ox, oy, STICK_R * ring, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.globalAlpha = s.active ? 0.7 : 0.25;
   ctx.beginPath();
   ctx.arc(ox + s.x * STICK_R, oy + s.y * STICK_R, STICK_R * 0.45, 0, Math.PI * 2);
