@@ -35,7 +35,7 @@ export default {
     drawBoard(ctx);
     drawThreat(ctx, { kind: 'rock', axis: 'row', index: 2, dir: 1, mul: 1, warn: 0, t: 0.7 }, 0);
     drawThreat(ctx, { kind: 'laser', axis: 'col', index: 4, dir: 1, mul: 1, warn: 0, t: 0.05 }, 0);
-    drawStickman(ctx, { x: GX + 1.5 * CELL, y: GY + 4.5 * CELL + 16, h: 34, pose: 'panic', t: 0.2, color: C.ink, ink: C.fg, sweat: true });
+    drawStickman(ctx, { x: GX + 1.5 * CELL, y: GY + 4.5 * CELL + 16, h: 34, pose: 'panic', t: 0.2, color: C.ink, sweat: true });
     ctx.restore();
   },
 
@@ -136,7 +136,7 @@ export default {
       drawStickman(ctx, {
         x: GX + (px + 0.5) * CELL, y: GY + (py + 0.5) * CELL + 17, h: 34, t, flip,
         pose: dead ? 'dead' : danger ? 'panic' : 'idle',
-        squash: dead ? 0.7 : squash, sweat: danger, color: C.ink, ink: C.fg,
+        squash: dead ? 0.7 : squash, sweat: danger, color: C.ink,
       });
       for (const th of threats) if (active(th) >= 0) drawThreat(ctx, th, t);
       ctx.restore();

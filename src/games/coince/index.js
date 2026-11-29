@@ -36,7 +36,7 @@ export default {
     ctx.translate(0, 200 - BASE);
     drawCorridor(ctx);
     drawJaws(ctx, lvl, 50);
-    drawStickman(ctx, { x: 3.5 * CW, y: floorY(lvl, 3, 50), h: 70, pose: 'panic', t: 0.3, color: C.ink, ink: C.fg, sweat: true });
+    drawStickman(ctx, { x: 3.5 * CW, y: floorY(lvl, 3, 50), h: 70, pose: 'panic', t: 0.3, color: C.ink, sweat: true });
     ctx.restore();
   },
 
@@ -154,7 +154,7 @@ export default {
       if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       drawCorridor(ctx);
 
-      const man = { x, y: BASE - hF + d / 2, h: MAN_H, t, flip, squash, color: C.ink, ink: C.fg };
+      const man = { x, y: BASE - hF + d / 2, h: MAN_H, t, flip, squash, color: C.ink};
       if (crushed) {
         // Aplati comme une crêpe, dessiné par-dessus les murs pour qu'on le voie.
         drawJaws(ctx, lvl, d);

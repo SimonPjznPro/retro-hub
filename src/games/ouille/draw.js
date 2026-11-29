@@ -171,7 +171,7 @@ function drawGunner(ctx, th, now) {
   const e = active(th);
   if (e > 0.6) return; // repart après le tir
   const [x, y] = at(th, th.dir > 0 ? -RING / CELL / 2 : N + RING / CELL / 2);
-  drawStickman(ctx, { x, y: y + 13, h: 26, pose: e < 0 ? 'idle' : 'squash', t: now, flip: th.dir < 0, color: C.ink, ink: C.fg });
+  drawStickman(ctx, { x, y: y + 13, h: 26, pose: e < 0 ? 'idle' : 'squash', t: now, flip: th.dir < 0, color: C.ink});
   if (e >= 0 && e < 0.5) {
     const [bx, by] = at(th, pos(th));
     ctx.fillStyle = C.ink;

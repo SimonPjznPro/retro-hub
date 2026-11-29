@@ -13,7 +13,12 @@
 | 7a | ↳ Physique, bottes à réaction, double joystick, caméra, carte (solo) | ✅ |
 | 7b | ↳ Armes, chargeurs et recharge, grenades, trousses de soin, réapparition, caisses destructibles, bots (Entraînement) | ✅ |
 | 7c | ↳ Multijoueur 2 à 6 (l'hôte simule, interpolation), deathmatch | ✅ |
-| 8 | Refonte graphique : identité visuelle commune, hub, vignettes, effets, polish des jeux | ⏳ |
+| 8 | Refonte graphique : une DA propre à chaque jeu | 🚧 |
+| 8a | ↳ Hub épuré (angles droits, police Archivo), stickman sans visage à grosse tête | ✅ |
+| 8b | ↳ M. Coincé : sombre, néons qui soulignent les formes, quasi sans texture | ⏳ |
+| 8c | ↳ M. Ouille : décor et projectiles semi-réalistes, flèches d'alerte en dégradé | ⏳ |
+| 8d | ↳ M. Naaan : décor réaliste, beaux effets visuels | ⏳ |
+| 8e | ↳ Doodle Brigade : soldat personnalisable (tête, torse, bras, jambes) + menu | ⏳ |
 
 ## Idées en attente
 - Doodle Brigade : mode équipes, bots dans les parties en ligne, prédiction locale du déplacement (si le jeu en 4G semble « mou »), plusieurs cartes.

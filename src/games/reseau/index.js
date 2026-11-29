@@ -22,7 +22,7 @@ export default {
 
   thumb(ctx, w) {
     COLORS.slice(0, 3).forEach((color, i) =>
-      drawStickman(ctx, { x: w * (0.25 + i * 0.25), y: w * (0.7 + (i % 2) * 0.1), h: w * 0.35, pose: i === 1 ? 'jump' : 'idle', t: i, color, ink: '#16161d' }));
+      drawStickman(ctx, { x: w * (0.25 + i * 0.25), y: w * (0.7 + (i % 2) * 0.1), h: w * 0.35, pose: i === 1 ? 'jump' : 'idle', t: i, color}));
     ctx.strokeStyle = '#f4f4f8';
     ctx.lineWidth = w * 0.025;
     for (const r of [0.08, 0.15, 0.22]) {
@@ -132,7 +132,7 @@ export default {
       ctx.textAlign = 'center';
       ctx.font = 'bold 12px system-ui, sans-serif';
       for (const [id, x, y, c, moving] of players()) {
-        drawStickman(ctx, { x, y, h: 44, pose: moving ? 'run' : 'idle', t: t + c, color: COLORS[c], ink: '#16161d' });
+        drawStickman(ctx, { x, y, h: 44, pose: moving ? 'run' : 'idle', t: t + c, color: COLORS[c]});
         ctx.fillStyle = id === me ? '#ffffff' : COLORS[c];
         ctx.fillText((room.names?.get(id) ?? '…') + (id === me ? ' (toi)' : ''), x, y - 52);
       }

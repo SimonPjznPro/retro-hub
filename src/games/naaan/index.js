@@ -36,7 +36,7 @@ export default {
     drawBug(ctx, 250, 200, 0.1, 1.4);
     ctx.shadowColor = C.spark;
     ctx.shadowBlur = 14;
-    drawStickman(ctx, { x: 160, y: GROUND, h: 80, pose: 'run', t: 0.15, flip: true, color: C.spark, ink: C.ink, sweat: true });
+    drawStickman(ctx, { x: 160, y: GROUND, h: 80, pose: 'run', t: 0.15, flip: true, color: C.spark, sweat: true });
     ctx.restore();
   },
 
@@ -160,7 +160,7 @@ export default {
       ctx.shadowBlur = 14;
       drawStickman(ctx, {
         x, y: GROUND, h: 56, t, pose, flip: held || pressing, squash,
-        sweat: nearSpikes && !dead, color, ink: C.ink,
+        sweat: nearSpikes && !dead, color,
       });
       ctx.shadowBlur = 0;
       ctx.restore();

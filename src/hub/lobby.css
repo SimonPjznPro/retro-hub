@@ -5,22 +5,22 @@
 .lobby h1 { color: var(--accent); font-size: 1.6rem; }
 .lobby-name { display: flex; align-items: center; gap: 8px; }
 .lobby input {
-  padding: 8px 12px; border: 0; border-radius: 10px;
+  padding: 8px 12px; border: 0;
   background: var(--card); color: var(--fg); font: inherit;
   user-select: text; -webkit-user-select: text;
 }
 .lobby-code { font-size: 3.2rem; font-weight: 900; letter-spacing: .2em; color: var(--fg); }
 .lobby-code-input { width: 8ch; font-size: 2.4rem !important; font-weight: 900; letter-spacing: .2em; text-align: center; text-transform: uppercase; }
 .lobby-code-input.bad { outline: 2px solid var(--accent2); }
-.lobby-qr svg { display: block; width: 200px; height: 200px; border-radius: 12px; background: #fff; }
+.lobby-qr svg { display: block; width: 200px; height: 200px; background: #fff; }
 .lobby-qr { display: flex; justify-content: center; }
 .lobby-hint { font-size: .85rem; opacity: .7; }
 .lobby-error { color: var(--accent2); }
 .lobby-players { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.lobby-players li { padding: 6px 12px; border-radius: 99px; background: var(--card); }
+.lobby-players li { padding: 6px 12px; background: var(--card); }
 .lobby-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 260px; }
 .lobby-actions button {
-  padding: 14px; border: 0; border-radius: 14px;
+  padding: 14px; border: 0;
   background: var(--card); color: var(--fg); font: inherit; font-weight: 700;
 }
 .lobby-actions button.primary { background: var(--accent); color: var(--bg); }
