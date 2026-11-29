@@ -9,6 +9,7 @@
 //
 // shortcut: imports statiques (pas de code splitting) ; les jeux sont petits et tout est précaché
 // de toute façon. Passer en import() dynamique si le bundle dépasse quelques centaines de Ko.
+import coince from './games/coince/index.js';
 import labo from './games/labo/index.js';
 
-export const games = [labo];
+export const games = [coince, labo];

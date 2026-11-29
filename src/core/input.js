@@ -17,14 +17,16 @@ export function swipeDir(dx, dy, min = SWIPE_MIN) {
 }
 
 // el : zone tactile. signal : coupe tous les listeners quand la partie est détruite.
-export function createInput(el, signal) {
+// toLocal(clientX, clientY) : convertit un point écran en coordonnées du jeu (pour press).
+export function createInput(el, signal, toLocal = (x, y) => ({ x, y })) {
   const bus = new EventTarget();
   const input = {
     enabled: true, // mis à false par le shell pendant la pause / le game over
     held: false, // doigt posé ou Espace enfoncé
-    on: (type, fn) => bus.addEventListener(type, fn, { signal }),
+    // fn reçoit le détail de l'action : { x, y } pour un press tactile, sinon undefined.
+    on: (type, fn) => bus.addEventListener(type, (e) => fn(e.detail), { signal }),
   };
-  const emit = (type) => input.enabled && bus.dispatchEvent(new Event(type));
+  const emit = (type, detail) => input.enabled && bus.dispatchEvent(new CustomEvent(type, { detail }));
   const opt = { signal };
 
   // Un seul doigt suivi (les joysticks multi-touch viendront avec Doodle Brigade).
@@ -39,7 +41,7 @@ export function createInput(el, signal) {
     swiped = false;
     el.setPointerCapture(id);
     input.held = true;
-    emit('press');
+    emit('press', toLocal(e.clientX, e.clientY));
   }, opt);
 
   // Le swipe part pendant le mouvement, sans attendre le relâchement.

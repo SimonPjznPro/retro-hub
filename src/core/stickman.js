@@ -40,6 +40,7 @@ export function drawStickman(ctx, {
   x, y, h = 60, pose = 'idle', t = 0, flip = false,
   squash = 1, // < 1 : écrasé, > 1 : étiré (s'applique depuis les pieds)
   color = '#f4f4f8', ink = '#16161d',
+  sweat = false, // gouttes de sueur qui s'envolent de la tête (stress)
 }) {
   const p = POSES[pose](t);
   const u = h / 60; // tout est dessiné en "unités" sur un stickman de 60 de haut
@@ -105,6 +106,16 @@ export function drawStickman(ctx, {
     ctx.moveTo(hx + 1, hy + 3.5);
     ctx.lineTo(hx + 5.5, hy + 3.5);
     ctx.stroke();
+  }
+
+  if (sweat) {
+    ctx.fillStyle = '#4cc9f0';
+    for (const k of [0, 0.5]) {
+      const p = (t * 1.8 + k) % 1; // chaque goutte décrit une petite parabole vers l'arrière
+      ctx.beginPath();
+      ctx.arc(hx - 7 - p * 9, hy - 8 - p * 8 + p * p * 14, 2 * (1 - p * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }

@@ -27,12 +27,18 @@ export function runGame(game, onQuit) {
   const loop = createLoop();
   const ctx = fitCanvas(canvas, game.size, session.signal, () => loop.running || loop.renderOnce());
 
+  // Point écran -> coordonnées virtuelles du jeu.
+  const toLocal = (cx, cy) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: ((cx - r.left) * game.size.w) / r.width, y: ((cy - r.top) * game.size.h) / r.height };
+  };
+
   let run, core, inst; // run : listeners de la partie en cours, coupés à chaque "rejouer"
   let menu = null; // ré-affiche le panneau courant (après une rotation d'écran)
 
   function boot() {
     run = new AbortController();
-    const input = createInput(stage, run.signal);
+    const input = createInput(stage, run.signal, toLocal);
     core = {
       canvas, ctx, size: game.size, loop, input,
       signal: run.signal, // pour les listeners que le jeu pose lui-même
