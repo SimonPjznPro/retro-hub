@@ -1,5 +1,5 @@
 import './hub.css';
-import { games } from '../games.js';
+import { hub } from '../games.js';
 import { getBest, getSetting, setSetting } from '../core/store.js';
 
 const SETTINGS = [['sound', 'Son'], ['vibration', 'Vibration']];
@@ -16,7 +16,8 @@ async function forceUpdate() {
   }
 }
 
-// Écran d'accueil : réglages + grille de jeux (vignette, nom, record, badge solo/multi).
+// Écran d'accueil : réglages + grille de jeux (vignette, nom, record, badges solo/multi).
+// Une carte par jeu ; elle ouvre le menu du jeu (renderMenu), qui liste ses modes.
 export function renderHub(root) {
   root.innerHTML = `
     <header class="hub-head">
@@ -48,17 +49,60 @@ export function renderHub(root) {
   }
 
   const grid = root.querySelector('.hub-grid');
-  for (const g of games) {
+  for (const modes of hub) {
+    const g = modes[0];
     const a = document.createElement('a');
     a.className = 'hub-card';
-    a.href = `#/jeu/${g.id}`;
+    a.href = `#/menu/${g.id}`;
     a.innerHTML = `<canvas class="hub-thumb" width="256" height="256"></canvas>
       <span class="hub-title"></span>
-      <span class="hub-meta"><span class="hub-badge ${g.mode}">${g.mode}</span><span class="hub-best"></span></span>`;
+      <span class="hub-meta"><span class="hub-badges"></span><span class="hub-best"></span></span>`;
     a.querySelector('.hub-title').textContent = g.title;
+    for (const m of new Set(modes.map((x) => x.mode))) a.querySelector('.hub-badges').append(badge(m));
     const best = getBest(g.id);
     a.querySelector('.hub-best').textContent = best ? `Record : ${best}` : '';
     g.thumb(a.querySelector('canvas').getContext('2d'), 256, 256);
     grid.append(a);
+  }
+}
+
+function badge(mode) {
+  const b = document.createElement('span');
+  b.className = `hub-badge ${mode}`;
+  b.textContent = mode;
+  return b;
+}
+
+// Menu d'un jeu : grande vignette, puis un bouton par mode (avec son record).
+// modes : les entrées du registre pour ce jeu (voir hub dans games.js).
+export function renderMenu(root, modes) {
+  const g = modes[0];
+  root.innerHTML = `
+    <div class="menu">
+      <a class="menu-back" href="#/" aria-label="Retour au hub">‹ Jeux</a>
+      <canvas class="menu-thumb" width="512" height="512"></canvas>
+      <h1 class="menu-title"></h1>
+      <nav class="menu-modes"></nav>
+    </div>`;
+  root.querySelector('.menu-title').textContent = g.title;
+  g.thumb(root.querySelector('canvas').getContext('2d'), 512, 512);
+  const list = root.querySelector('.menu-modes');
+  for (const m of modes) {
+    const a = document.createElement('a');
+    a.className = 'menu-mode';
+    a.href = `#/jeu/${m.id}`;
+    a.innerHTML = '<span class="menu-label"></span><span class="menu-best"></span>';
+    a.querySelector('.menu-label').textContent = m.modeLabel ?? 'Jouer';
+    a.prepend(badge(m.mode));
+    const best = m.mode === 'solo' && getBest(m.id);
+    a.querySelector('.menu-best').textContent = best ? `Record : ${best}` : '';
+    list.append(a);
+  }
+  if (modes.some((m) => m.mode === 'multi')) {
+    const j = document.createElement('a');
+    j.className = 'menu-mode menu-join';
+    j.href = '#/rejoindre';
+    j.textContent = 'Rejoindre une partie (code ou QR)';
+    list.append(j);
   }
 }

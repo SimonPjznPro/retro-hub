@@ -12,12 +12,11 @@
 | 7 | Jeu 4 : **Doodle Brigade** (shooter jetpack multi) | 🚧 |
 | 7a | ↳ Physique, bottes à réaction, double joystick, caméra, carte (solo) | ✅ |
 | 7b | ↳ Armes, chargeurs et recharge, grenades, trousses de soin, réapparition, caisses destructibles, bots (Entraînement) | ✅ |
-| 7c | ↳ Multijoueur 2 à 6 (l'hôte simule, interpolation), deathmatch | 🚧 |
+| 7c | ↳ Multijoueur 2 à 6 (l'hôte simule, interpolation), deathmatch | ✅ |
 | 8 | Refonte graphique : identité visuelle commune, hub, vignettes, effets, polish des jeux | ⏳ |
 
 ## Idées en attente
 - Doodle Brigade : mode équipes, bots dans les parties en ligne, prédiction locale du déplacement (si le jeu en 4G semble « mou »), plusieurs cartes.
 - M. Coincé : modes gaucher / droitier, musique de fond.
 - M. Ouille : choisir directement un niveau / une menace (records séparés), comme l'original.
-- Cacher le « Labo » et le « Labo réseau » du hub (outils de test).
 - Réseau : serveur relais (TURN) si la connexion échoue entre réseaux mobiles (4G/5G).

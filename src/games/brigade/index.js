@@ -183,6 +183,7 @@ function makeGame(mode) {
     id: mode === 'multi' ? 'brigade-multi' : 'brigade',
     title: 'Doodle Brigade',
     mode,
+    modeLabel: mode === 'multi' ? 'En ligne · 2 à 6 joueurs' : 'Entraînement contre 3 bots',
     orientation: 'landscape',
     size: { w: W, h: H },
     bg: C.paper,
