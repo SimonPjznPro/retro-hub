@@ -1,4 +1,14 @@
-// Registre des jeux : ajouter un jeu = ajouter une ligne.
-// Les métadonnées sont dupliquées ici pour que le hub s'affiche sans charger le code des jeux.
-// Exemple : { id: 'coince', title: 'M. Coincé!!', mode: 'solo', load: () => import('./games/coince/index.js') }
-export const games = [];
+// Registre des jeux : ajouter un jeu = l'importer et l'ajouter à la liste.
+//
+// Un jeu exporte par défaut :
+//   { id, title, mode: 'solo'|'multi', orientation: 'portrait'|'landscape'|'any',
+//     size: { w, h } (résolution virtuelle), bg (couleur de fond), thumb(ctx, w, h),
+//     create(core) => { start, pause?, resume?, destroy? } }
+// Le shell (core/index.js) arrête la boucle et coupe les listeners posés via core.on / core.signal :
+// pause, resume et destroy ne servent que si le jeu a d'autres choses à arrêter (timers, sons longs…).
+//
+// shortcut: imports statiques (pas de code splitting) ; les jeux sont petits et tout est précaché
+// de toute façon. Passer en import() dynamique si le bundle dépasse quelques centaines de Ko.
+import labo from './games/labo/index.js';
+
+export const games = [labo];

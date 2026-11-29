@@ -1,5 +1,11 @@
 .hub-head { padding: 24px 16px 8px; text-align: center; }
 .hub-head h1 { color: var(--accent); font-size: 2rem; letter-spacing: .05em; }
+.hub-settings { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.hub-settings button {
+  padding: 6px 12px; border: 0; border-radius: 99px;
+  background: var(--card); color: var(--fg); font: inherit; font-size: .85rem;
+}
+.hub-settings button[aria-pressed="false"] { opacity: .5; }
 
 .hub-grid {
   display: grid;
@@ -7,7 +13,6 @@
   gap: 16px;
   padding: 16px;
 }
-.hub-empty { grid-column: 1 / -1; text-align: center; opacity: .6; padding: 48px 0; }
 
 .hub-card {
   display: flex; flex-direction: column; gap: 6px;
@@ -16,7 +21,9 @@
   transition: transform .08s;
 }
 .hub-card:active { transform: scale(.95); }
-.hub-thumb { aspect-ratio: 1; border-radius: 10px; background: var(--bg); }
+.hub-thumb { width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--bg); }
 .hub-title { font-weight: 700; }
-.hub-badge { align-self: start; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--bg); }
+.hub-meta { display: flex; justify-content: space-between; align-items: center; font-size: .75rem; }
+.hub-best { opacity: .7; }
+.hub-badge { padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--bg); }
 .hub-badge.multi { background: var(--accent2); }

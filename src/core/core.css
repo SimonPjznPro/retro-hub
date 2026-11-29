@@ -1,0 +1,44 @@
+.game { position: fixed; inset: 0; touch-action: none; }
+
+/* La zone de jeu évite l'encoche ; le fond de .game remplit quand même tout l'écran. */
+.stage, .ui {
+  position: absolute;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.stage { display: flex; align-items: center; justify-content: center; }
+.stage canvas { display: block; }
+
+.ui { pointer-events: none; }
+.ui-pause {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: calc(env(safe-area-inset-right) + 8px);
+  width: 44px; height: 44px;
+  border: 0; border-radius: 50%;
+  background: rgb(255 255 255 / .12); color: var(--fg);
+  pointer-events: auto;
+}
+
+.ui-panel {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; text-align: center;
+  background: rgb(10 10 16 / .75);
+  pointer-events: auto;
+  animation: ui-pop .15s ease-out;
+}
+.ui-panel[hidden] { display: none; }
+.ui-panel h2 { color: var(--accent); font-size: 2.2rem; }
+.ui-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ui-buttons button {
+  min-width: 200px; padding: 14px 24px;
+  border: 0; border-radius: 14px;
+  background: var(--accent); color: var(--bg);
+  font: inherit; font-size: 1.15rem; font-weight: 700;
+}
+.ui-buttons button + button { background: var(--card); color: var(--fg); }
+.ui-buttons button:active { transform: scale(.95); }
+.ui-buttons button:disabled { opacity: .4; }
+
+@keyframes ui-pop { from { opacity: 0; transform: scale(1.08); } }
