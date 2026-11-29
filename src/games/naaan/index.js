@@ -6,7 +6,7 @@ import {
 } from './hazards.js';
 import { C, hue, drawBackground, drawBelt, drawButton, drawSpikes, drawHazard, drawHud, drawBug } from './draw.js';
 
-// M. Naaan!! : un tapis roulant emporte le stickman vers un mur à pics.
+// Mr. Nope! : un tapis roulant emporte le stickman vers un mur à pics.
 // Appui maintenu = il court vers le bouton ; appuyer sur le bouton remplit la jauge.
 // Relâcher = il se laisse emporter, ce qui sert à esquiver. Jauge pleine = niveau suivant.
 
@@ -19,7 +19,7 @@ const SOUNDS = {
 
 export default {
   id: 'naaan',
-  title: 'M. Naaan!!',
+  title: 'Mr. Nope!',
   mode: 'solo',
   orientation: 'landscape',
   size: { w: W, h: H },

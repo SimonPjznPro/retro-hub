@@ -1,4 +1,4 @@
-// Dangers de M. Naaan (logique pure, testée dans tests/naaan.test.js).
+// Dangers de Mr. Nope (logique pure, testée dans tests/naaan.test.js).
 //
 // Le stickman ne bouge qu'horizontalement (courir vers le bouton / se laisser emporter vers
 // les pics) : tous les dangers frappent donc à un endroit précis, après un avertissement.

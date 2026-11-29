@@ -5,7 +5,7 @@ import naaan from '../src/games/naaan/index.js';
 
 const lcg = (s) => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
 
-test('M. Naaan : un danger ne touche qu\'après son avertissement, et seulement dans sa zone', () => {
+test('Mr. Nope : un danger ne touche qu\'après son avertissement, et seulement dans sa zone', () => {
   const bug = { kind: 'bug', x: 300, t: HAZ.bug.warn - 0.01 };
   assert.equal(hits(bug, 300), false);
   bug.t = HAZ.bug.warn + 0.01;
@@ -18,7 +18,7 @@ test('M. Naaan : un danger ne touche qu\'après son avertissement, et seulement 
   assert.equal(hits(arc, 400), false);
 });
 
-test('M. Naaan : la pluie balaie le tapis entre le bouton et les pics', () => {
+test('Mr. Nope : la pluie balaie le tapis entre le bouton et les pics', () => {
   const rain = spawnRain(lcg(1));
   assert.equal(rain.length, 6);
   for (const h of rain) {
@@ -27,7 +27,7 @@ test('M. Naaan : la pluie balaie le tapis entre le bouton et les pics', () => {
   }
 });
 
-test('M. Naaan : une portion électrifiée laisse toujours de la place pour reculer', () => {
+test('Mr. Nope : une portion électrifiée laisse toujours de la place pour reculer', () => {
   const rand = lcg(9);
   for (let px = PRESS_X; px <= DEATH_X; px += 5) {
     for (let i = 0; i < 20; i++) {
@@ -40,7 +40,7 @@ test('M. Naaan : une portion électrifiée laisse toujours de la place pour recu
   }
 });
 
-test('M. Naaan : les niveaux accélèrent', () => {
+test('Mr. Nope : les niveaux accélèrent', () => {
   assert.ok(levelParams(5).conveyor > levelParams(0).conveyor);
   assert.ok(levelParams(5).bugEvery < levelParams(0).bugEvery);
   assert.equal(levelParams(0).arcEvery, Infinity);
@@ -70,11 +70,11 @@ function play(bot, seed = 1) {
   }
 }
 
-test('M. Naaan : sans rien faire, le tapis mène aux pics (0 point)', () => {
+test('Mr. Nope : sans rien faire, le tapis mène aux pics (0 point)', () => {
   assert.equal(play(() => false), 0);
 });
 
-test('M. Naaan : un bot qui fonce au bouton et recule devant les dangers passe des niveaux', () => {
+test('Mr. Nope : un bot qui fonce au bouton et recule devant les dangers passe des niveaux', () => {
   // Anticipe : court vers le bouton sauf si, en courant, il serait touché dans les 0,8 s
   // qui viennent ; dans ce cas il se laisse emporter (si ça, au moins, est sûr).
   const bot = (game) => {

@@ -1,4 +1,4 @@
-// Génération des niveaux de M. Coincé (logique pure, testée dans tests/coince.test.js).
+// Génération des niveaux de Mr. Squeeze (logique pure, testée dans tests/coince.test.js).
 //
 // Le couloir est découpé en colonnes. Chaque colonne a une hauteur de sol (floor) et une
 // hauteur de plafond (ceil), comptées en "crans". Mâchoires fermées, l'espace libre d'une

@@ -3,10 +3,10 @@ import { drawPop } from '../../core/pop.js';
 import { makeLevel, COLS, NEED } from './levels.js';
 import {
   W, H, CW, U, BASE, BAR, C,
-  floorY, drawCorridor, drawJaws, drawHint, drawHud, drawButtons,
+  floorY, ceilY, drawCorridor, drawJaws, drawSparks, drawHint, drawHud, drawButtons,
 } from './draw.js';
 
-// M. Coincé!! : deux mâchoires en escalier se referment, il faut se glisser
+// Mr. Squeeze! : deux mâchoires en escalier se referment, il faut se glisser
 // dans la seule cavité assez grande avant l'écrasement.
 
 const OPEN = 220; // écart des mâchoires au début d'un niveau
@@ -19,15 +19,24 @@ const SLAM = [
 ];
 
 // Durées des phases (secondes).
+// Halo autour du stickman (shadowBlur : un seul petit dessin, ça reste léger).
+function glow(ctx, draw) {
+  ctx.save();
+  ctx.shadowColor = C.cyan;
+  ctx.shadowBlur = 14;
+  draw();
+  ctx.restore();
+}
+
 const T_ENTER = 0.35, T_SLAM = 0.08, T_RESULT = 0.8, T_EXIT = 0.3;
 
 export default {
   id: 'coince',
-  title: 'M. Coincé!!',
+  title: 'Mr. Squeeze!',
   mode: 'solo',
   orientation: 'portrait',
   size: { w: W, h: H },
-  bg: C.wall,
+  bg: C.bg,
 
   thumb(ctx, w) {
     const lvl = { floor: [1, 2, 0, 0, 1, 2, 1], ceil: [1, 2, 0, 2, 1, 2, 1] };
@@ -36,7 +45,7 @@ export default {
     ctx.translate(0, 200 - BASE);
     drawCorridor(ctx);
     drawJaws(ctx, lvl, 50);
-    drawStickman(ctx, { x: 3.5 * CW, y: floorY(lvl, 3, 50), h: 70, pose: 'panic', t: 0.3, color: C.ink, sweat: true });
+    glow(ctx, () => drawStickman(ctx, { x: 3.5 * CW, y: floorY(lvl, 3, 50), h: 70, pose: 'panic', t: 0.3, color: C.man, sweat: true }));
     ctx.restore();
   },
 
@@ -48,6 +57,7 @@ export default {
     let phase = 'enter', pt = 0, t = 0, d = FAR;
     let crushed = false, squash = 1, flip = false, shake = 0, pop = null;
     let pressed = 0, pressT = 0, onButton = false, nextTick = 0;
+    let sparks = [], flash = 0;
 
     const setPhase = (p) => {
       phase = p;
@@ -83,11 +93,13 @@ export default {
     function resolve() {
       const safe = lvl.ceil[col] - lvl.floor[col] >= NEED;
       shake = 12;
+      flash = 1;
+      burst();
       core.sfx(SLAM);
       if (safe) {
         passed++;
         stage++;
-        pop = { text: 'OUF !', color: C.edge, t0: t };
+        pop = { text: 'OUF !', color: C.cyan, t0: t };
         core.sfx('win');
         core.buzz(40);
       } else {
@@ -100,6 +112,18 @@ export default {
       setPhase('result');
     }
 
+    // Gerbe d'étincelles le long de la ligne de contact des mâchoires.
+    function burst() {
+      for (let c = 0; c < COLS; c++) {
+        const y = (ceilY(lvl, c, 0) + floorY(lvl, c, 0)) / 2;
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 150 + Math.random() * 250;
+          sparks.push({ x: c * CW + Math.random() * CW, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+            life: 0.3 + Math.random() * 0.3, color: Math.random() < 0.5 ? C.cyan : C.pink });
+        }
+      }
+    }
+
     function update(dt) {
       t += dt;
       pt += dt;
@@ -108,6 +132,14 @@ export default {
       squash += (1 - squash) * Math.min(1, dt * 12);
       shake = Math.max(0, shake - dt * 40);
       pressT -= dt;
+      flash = Math.max(0, flash - dt * 5);
+      for (const s of sparks) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 900 * dt;
+        s.life -= dt;
+      }
+      sparks = sparks.filter((s) => s.life > 0);
 
       if (phase === 'enter') {
         const p = Math.min(1, pt / T_ENTER);
@@ -153,23 +185,29 @@ export default {
       ctx.save();
       if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       drawCorridor(ctx);
+      const heat = phase === 'wait' ? Math.max(0, 1 - timeLeft / 0.4) : phase === 'slam' ? 1 : 0;
 
-      const man = { x, y: BASE - hF + d / 2, h: MAN_H, t, flip, squash, color: C.ink};
+      const man = { x, y: BASE - hF + d / 2, h: MAN_H, t, flip, squash, color: C.man };
       if (crushed) {
         // Aplati comme une crêpe, dessiné par-dessus les murs pour qu'on le voie.
-        drawJaws(ctx, lvl, d);
+        drawJaws(ctx, lvl, d, heat, t);
         const room = (lvl.ceil[col] - lvl.floor[col]) * U + d;
-        drawStickman(ctx, { ...man, pose: 'dead', squash: Math.max(0.15, room / MAN_H) });
+        glow(ctx, () => drawStickman(ctx, { ...man, pose: 'dead', squash: Math.max(0.15, room / MAN_H) }));
       } else {
         const moving = Math.abs(x - (col * CW + CW / 2)) > 2;
         const late = phase === 'wait' && timeLeft < 0.4;
         const pose = phase === 'result' ? 'squash' : moving ? 'run' : late ? 'panic' : 'idle';
-        drawStickman(ctx, { ...man, pose, sweat: late || phase === 'result' });
-        drawJaws(ctx, lvl, d);
+        glow(ctx, () => drawStickman(ctx, { ...man, pose, sweat: late || phase === 'result' }));
+        drawJaws(ctx, lvl, d, heat, t);
       }
       if (stage === 1 && (phase === 'enter' || phase === 'wait')) drawHint(ctx, lvl, d);
+      drawSparks(ctx, sparks);
       if (pop) drawPop(ctx, pop, t, W / 2, 190);
       ctx.restore();
+      if (flash) {
+        ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`;
+        ctx.fillRect(0, 0, W, H);
+      }
 
       drawHud(ctx, stage, lives, timeLeft);
       drawButtons(ctx, pressT > 0 ? pressed : 0);

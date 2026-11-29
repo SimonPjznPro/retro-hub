@@ -1,7 +1,7 @@
 import { N, KINDS, WAVES, active, pos, pillarExt } from './threats.js';
 import { drawStickman } from '../../core/stickman.js';
 
-// Dessin de M. Ouille : plateau, flèches d'alerte, menaces.
+// Dessin de Mr. Ouch : plateau, flèches d'alerte, menaces.
 export const W = 640, H = 360;
 export const CELL = 44;
 export const GX = (W - N * CELL) / 2, GY = (H - N * CELL) / 2; // coin haut-gauche de la grille

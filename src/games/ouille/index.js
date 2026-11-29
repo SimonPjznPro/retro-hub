@@ -3,7 +3,7 @@ import { drawPop } from '../../core/pop.js';
 import { N, WAVES, ORDER, levelLabel, active, covers, done, makeWave } from './threats.js';
 import { W, H, CELL, GX, GY, C, drawBoard, drawThreat, drawHud } from './draw.js';
 
-// M. Ouille!! : survivre sur une grille balayée par des vagues de menaces annoncées par des
+// Mr. Ouch! : survivre sur une grille balayée par des vagues de menaces annoncées par des
 // flèches. Un niveau par type de menace (6 vagues chacun), puis INFERNO. Un swipe = une case.
 // Score = vagues survécues. Une seule touche = fin.
 
@@ -21,7 +21,7 @@ const T_BANNER = 1.3, T_GAP = 0.45, T_DEATH = 1;
 
 export default {
   id: 'ouille',
-  title: 'M. Ouille!!',
+  title: 'Mr. Ouch!',
   mode: 'solo',
   orientation: 'landscape',
   size: { w: W, h: H },

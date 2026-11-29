@@ -6,11 +6,11 @@ import ouille from '../src/games/ouille/index.js';
 const lcg = (s) => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
 const at = (kind, dir, e) => ({ kind, axis: 'row', index: 0, dir, mul: 1, warn: 0.5, t: 0.5 + e });
 
-test('M. Ouille : rien ne touche pendant l\'avertissement', () => {
+test('Mr. Ouch : rien ne touche pendant l\'avertissement', () => {
   for (const kind of ORDER) for (let k = 0; k < N; k++) assert.equal(covers(at(kind, 1, -0.01), k), false, kind);
 });
 
-test('M. Ouille : un projectile traverse toute la ligne puis se termine', () => {
+test('Mr. Ouch : un projectile traverse toute la ligne puis se termine', () => {
   for (const kind of ['rock', 'cannon', 'missile', 'gunner']) {
     for (const dir of [1, -1]) {
       const hit = new Set();
@@ -25,12 +25,12 @@ test('M. Ouille : un projectile traverse toute la ligne puis se termine', () => 
   }
 });
 
-test('M. Ouille : laser = toute la ligne, brièvement', () => {
+test('Mr. Ouch : laser = toute la ligne, brièvement', () => {
   assert.ok([...Array(N).keys()].every((k) => covers(at('laser', 1, 0.1), k)));
   assert.ok(done(at('laser', 1, KINDS.laser.life + 0.01)));
 });
 
-test('M. Ouille : vagues équitables (une case sûre à 1-2 pas, la case du joueur menacée)', () => {
+test('Mr. Ouch : vagues équitables (une case sûre à 1-2 pas, la case du joueur menacée)', () => {
   const rand = lcg(5);
   for (let level = 0; level < 10; level++) {
     for (let wave = 0; wave < 6; wave++) {
@@ -52,7 +52,7 @@ test('M. Ouille : vagues équitables (une case sûre à 1-2 pas, la case du joue
   }
 });
 
-test('M. Ouille : les vagues grossissent et accélèrent', () => {
+test('Mr. Ouch : les vagues grossissent et accélèrent', () => {
   assert.ok(waveParams(0, 5).count > waveParams(0, 0).count);
   assert.ok(waveParams(0, 5).mul > waveParams(0, 0).mul);
   assert.ok(waveParams(3, 0).mul > waveParams(0, 0).mul);
@@ -100,11 +100,11 @@ function fleeBot(see, step) {
   };
 }
 
-test('M. Ouille : sans bouger on perd dès la première vague', () => {
+test('Mr. Ouch : sans bouger on perd dès la première vague', () => {
   assert.equal(play(() => {}), 0);
 });
 
-test('M. Ouille : un bot qui fuit passe plusieurs vagues', () => {
+test('Mr. Ouch : un bot qui fuit passe plusieurs vagues', () => {
   // Réflexes humains (≈ 340 ms pour repérer, 180 ms par pas) : passe les premiers niveaux,
   // mais finit toujours par perdre (pas de partie infinie).
   const score = play(fleeBot(21, 11));

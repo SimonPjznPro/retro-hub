@@ -1,4 +1,4 @@
-// Menaces de M. Ouille (logique pure, testée dans tests/ouille.test.js).
+// Menaces de Mr. Ouch (logique pure, testée dans tests/ouille.test.js).
 //
 // Une menace balaie une ligne ou une colonne de la grille N x N, après un temps
 // d'avertissement (warn) pendant lequel une flèche l'annonce. Les positions le long

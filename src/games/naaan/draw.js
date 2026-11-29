@@ -1,6 +1,6 @@
 import { W, H, GROUND, BUTTON_X, SPIKES_X, HAZ, age, zone } from './hazards.js';
 
-// Dessin de M. Naaan : ambiance néon, tapis roulant, bouton, mur à pics, dangers.
+// Dessin de Mr. Nope : ambiance néon, tapis roulant, bouton, mur à pics, dangers.
 const HUD = 44;
 export const C = { ink: '#0b0b12', fg: '#f4f4f8', belt: '#262a38', metal: '#4a4f60', red: '#ff3b4f', bug: '#ff9f1c', spark: '#7df9ff' };
 export const hue = (level) => (190 + level * 55) % 360; // chaque niveau change de couleur
