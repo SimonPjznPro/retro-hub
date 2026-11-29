@@ -12,7 +12,8 @@
 import coince from './games/coince/index.js';
 import ouille from './games/ouille/index.js';
 import naaan from './games/naaan/index.js';
+import brigade from './games/brigade/index.js';
 import labo from './games/labo/index.js';
 import reseau from './games/reseau/index.js';
 
-export const games = [coince, ouille, naaan, labo, reseau];
+export const games = [coince, ouille, naaan, brigade, labo, reseau];

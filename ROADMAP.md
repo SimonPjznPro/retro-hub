@@ -8,8 +8,11 @@
 | 3 | Jeu 1 : **M. Coincé!!** (mâchoires en escalier) | ✅ |
 | 4 | Jeu 2 : **M. Ouille!!** (grille, niveaux par menace, vagues croissantes, puis Inferno) | ✅ |
 | 5 | Jeu 3 : **M. Naaan!!** (tapis roulant, bouton, jauge, dangers localisés) | ✅ |
-| 6 | Module réseau PeerJS générique (code court / QR code, salon, « Labo réseau ») | 🚧 |
-| 7 | Jeu 4 : **Doodle Brigade** (shooter jetpack multi : physique, puis armes, puis réseau) | ⏳ |
+| 6 | Module réseau PeerJS générique (code court / QR code, salon, « Labo réseau ») | ✅ |
+| 7 | Jeu 4 : **Doodle Brigade** (shooter jetpack multi) | 🚧 |
+| 7a | ↳ Physique, jetpack, double joystick, caméra, carte (solo) | 🚧 |
+| 7b | ↳ Armes ramassables, tir, grenades, vie et réapparition, décors destructibles | ⏳ |
+| 7c | ↳ Multijoueur 2 à 6 (l'hôte simule, interpolation), deathmatch, peut-être équipes | ⏳ |
 | 8 | Refonte graphique : identité visuelle commune, hub, vignettes, effets, polish des jeux | ⏳ |
 
 ## Idées en attente
