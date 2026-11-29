@@ -1,19 +1,28 @@
 import { TILE, EMPTY, CRATE } from './map.js';
 import { P } from './physics.js';
 
-// Armes, projectiles, grenades, explosions, dégâts (logique pure).
+// Armes, chargeurs, projectiles, grenades, explosions, dégâts, objets à ramasser (logique pure).
 // Tout ce qui doit se voir ou s'entendre est signalé dans world.events.
 
-// ammo -1 = infini. life = durée de vie d'une balle (donc portée = speed x life).
+// mag = balles par chargeur, reloads = chargeurs de réserve (-1 = infini), reload = durée (s).
+// life = durée de vie d'une balle (portée = speed x life). Plus l'arme est faible, plus on a de réserve.
 export const WEAPONS = {
-  pistol: { name: 'Pistolet', dmg: 16, rate: 0.32, speed: 760, spread: 0.03, pellets: 1, ammo: -1, life: 0.9, len: 9 },
-  smg: { name: 'Mitraillette', dmg: 8, rate: 0.085, speed: 820, spread: 0.09, pellets: 1, ammo: 45, life: 0.7, len: 13 },
-  shotgun: { name: 'Fusil à pompe', dmg: 11, rate: 0.8, speed: 700, spread: 0.3, pellets: 6, ammo: 8, life: 0.3, len: 15, kick: 120 },
-  sniper: { name: 'Sniper', dmg: 75, rate: 1.3, speed: 1500, spread: 0, pellets: 1, ammo: 5, life: 1.2, len: 21 },
-  bazooka: { name: 'Bazooka', dmg: 0, rate: 1.3, speed: 380, spread: 0.02, pellets: 1, ammo: 3, life: 3, len: 19, kick: 160, blast: { r: 65, dmg: 75 } },
+  pistol: { name: 'Pistolet', dmg: 16, rate: 0.32, speed: 760, spread: 0.03, pellets: 1, life: 0.9, len: 9, mag: 12, reloads: -1, reload: 1 },
+  smg: { name: 'Mitraillette', dmg: 8, rate: 0.085, speed: 820, spread: 0.09, pellets: 1, life: 0.7, len: 13, mag: 30, reloads: 3, reload: 1.4 },
+  shotgun: { name: 'Fusil à pompe', dmg: 11, rate: 0.8, speed: 700, spread: 0.3, pellets: 6, life: 0.3, len: 15, kick: 120, mag: 6, reloads: 2, reload: 1.6 },
+  sniper: { name: 'Sniper', dmg: 75, rate: 1.3, speed: 1500, spread: 0, pellets: 1, life: 1.2, len: 21, mag: 4, reloads: 1, reload: 1.8 },
+  bazooka: { name: 'Bazooka', dmg: 0, rate: 1.3, speed: 380, spread: 0.02, pellets: 1, life: 3, len: 19, kick: 160, blast: { r: 65, dmg: 75 }, mag: 2, reloads: 1, reload: 2 },
 };
+export const WEAPON_KEYS = Object.keys(WEAPONS);
+export const HEALS = { medkit: { hp: 30, wait: 10 }, bigkit: { hp: 70, wait: 20 } };
 export const GRENADE = { fuse: 1.8, speed: 430, count: 3, blast: { r: 75, dmg: 85 } };
-const PICKUP_RESPAWN = 12;
+const WEAPON_RESPAWN = 12;
+
+// Donne une arme avec un chargeur plein et sa réserve.
+export function equip(p, kind) {
+  const w = WEAPONS[kind];
+  Object.assign(p, { weapon: kind, mag: w.mag, spare: w.reloads < 0 ? -1 : w.mag * w.reloads, reloading: 0 });
+}
 
 // Point de départ des tirs : au bout de l'arme.
 export const shoulder = (p) => ({ x: p.x, y: p.y - P.h * 0.72 });
@@ -29,7 +38,6 @@ export function damage(world, target, dmg, ownerId) {
   if (!target.alive || dmg <= 0) return;
   target.hp -= dmg;
   target.hurt = 0.15;
-  target.lastHit = world.time;
   if (target.hp > 0) return;
   target.alive = false;
   target.hp = 0;
@@ -49,7 +57,8 @@ function hitTile(world, i, j, dmg) {
     map.hp[k] -= dmg;
     if (map.hp[k] <= 0) {
       map.tiles[k] = EMPTY;
-      world.events.push({ type: 'crate', x: i * TILE + TILE / 2, y: j * TILE + TILE / 2 });
+      world.gone.push(k); // pour les joueurs qui arrivent en cours de partie
+      world.events.push({ type: 'crate', k, x: i * TILE + TILE / 2, y: j * TILE + TILE / 2 });
     }
   }
   return true;
@@ -76,22 +85,42 @@ export function explode(world, x, y, blast, ownerId) {
   }
 }
 
+// Recharger : seulement si le chargeur n'est pas plein et qu'il reste de la réserve.
+export function startReload(world, p) {
+  const w = WEAPONS[p.weapon];
+  if (p.reloading > 0 || p.mag >= w.mag || p.spare === 0) return;
+  p.reloading = w.reload;
+  world.events.push({ type: 'reload', id: p.id, x: p.x, y: p.y });
+}
+
+// Avance la recharge en cours ; arme vide sans réserve -> retour au pistolet.
+export function stepWeapon(world, p, dt) {
+  p.cool -= dt;
+  if (p.reloading > 0 && (p.reloading -= dt) <= 0) {
+    const w = WEAPONS[p.weapon];
+    const take = p.spare < 0 ? w.mag - p.mag : Math.min(w.mag - p.mag, p.spare);
+    p.mag += take;
+    if (p.spare > 0) p.spare -= take;
+    p.reloading = 0;
+  }
+  if (p.mag === 0 && p.spare === 0 && p.reloading === 0) equip(p, 'pistol');
+}
+
 export function fire(world, p) {
+  if (p.cool > 0 || p.reloading > 0) return;
+  if (p.mag === 0) return startReload(world, p); // chargeur vide : recharge automatique
   const kind = p.weapon, w = WEAPONS[kind];
   const m = muzzle(p);
   for (let k = 0; k < w.pellets; k++) {
     const a = p.aim + (world.rand() - 0.5) * w.spread * 2;
-    world.bullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, owner: p.id, weapon: p.weapon });
+    world.bullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, owner: p.id, weapon: kind });
   }
   if (w.kick) {
     p.vx -= Math.cos(p.aim) * w.kick;
     p.vy -= Math.sin(p.aim) * w.kick;
   }
   p.cool = w.rate;
-  if (p.ammo > 0 && --p.ammo === 0) {
-    p.weapon = 'pistol';
-    p.ammo = -1;
-  }
+  p.mag--;
   world.events.push({ type: 'shot', x: m.x, y: m.y, aim: p.aim, weapon: kind });
 }
 
@@ -133,7 +162,7 @@ export function stepBullets(world, dt) {
 export function stepGrenades(world, dt) {
   const { map } = world;
   world.grenades = world.grenades.filter((g) => {
-    g.vy += 950 * dt;
+    g.vy += 800 * dt;
     for (const axis of ['x', 'y']) {
       const v = axis === 'x' ? 'vx' : 'vy';
       g[axis] += g[v] * dt;
@@ -151,17 +180,20 @@ export function stepGrenades(world, dt) {
   });
 }
 
+// Objets au sol : une arme se ramasse toujours (recharge si c'est la même) ;
+// une trousse de soin seulement si on est blessé.
 export function stepPickups(world, dt) {
   for (const k of world.pickups) {
     if (k.wait > 0) {
       k.wait -= dt;
       continue;
     }
-    const p = [...world.players.values()].find((q) => q.alive && inBox(q, k.x, k.y - 8, 6));
+    const heal = HEALS[k.item];
+    const p = [...world.players.values()].find((q) => q.alive && inBox(q, k.x, k.y - 8, 6) && (!heal || q.hp < 100));
     if (!p) continue;
-    p.weapon = k.weapon;
-    p.ammo = WEAPONS[k.weapon].ammo;
-    k.wait = PICKUP_RESPAWN;
-    world.events.push({ type: 'pickup', id: p.id, weapon: k.weapon, x: k.x, y: k.y });
+    if (heal) p.hp = Math.min(100, p.hp + heal.hp);
+    else equip(p, k.item);
+    k.wait = heal ? heal.wait : WEAPON_RESPAWN;
+    world.events.push({ type: 'pickup', id: p.id, item: k.item, x: k.x, y: k.y });
   }
 }

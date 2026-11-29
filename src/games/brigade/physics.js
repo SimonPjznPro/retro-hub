@@ -4,9 +4,11 @@ import { TILE } from './map.js';
 // Position = milieu des pieds (x, y).
 export const P = {
   w: 14, h: 30, // boîte de collision
-  run: 190, groundAccel: 1600, airAccel: 800,
-  gravity: 950, maxFall: 560,
-  thrust: 1600, maxRise: 240, // bottes : un peu plus fortes que la gravité
+  run: 150,
+  // Inertie : on accélère franchement quand on pousse le stick, on glisse quand on le lâche.
+  groundAccel: 900, airAccel: 450, groundFriction: 500, airFriction: 120,
+  gravity: 800, maxFall: 500,
+  thrust: 1300, maxRise: 200, // bottes : un peu plus fortes que la gravité
   fuelUse: 0.38, fuelRegenGround: 0.7, fuelRegenAir: 0.12, // en "réservoirs" par seconde
 };
 
@@ -37,11 +39,12 @@ function moveAxis(map, p, axis, d) {
 export function stepBody(map, p, input, dt) {
   const { mx = 0, fly = false } = input;
 
-  // Course : on accélère vers la vitesse visée (plus mollement en l'air).
+  // Course : on accélère vers la vitesse visée ; sans commande, on glisse sur son élan.
   const target = Math.max(-1, Math.min(1, mx)) * P.run;
-  const accel = (p.onGround ? P.groundAccel : P.airAccel) * dt;
+  const pushing = Math.abs(mx) > 0.1;
+  const accel = (p.onGround ? (pushing ? P.groundAccel : P.groundFriction) : pushing ? P.airAccel : P.airFriction) * dt;
   p.vx += Math.max(-accel, Math.min(accel, target - p.vx));
-  if (Math.abs(mx) > 0.1) p.dir = Math.sign(mx); // le corps regarde où il va
+  if (pushing) p.dir = Math.sign(mx); // le corps regarde où il va
 
   // Bottes à réaction
   p.flying = fly && p.fuel > 0;

@@ -1,191 +1,212 @@
-import { createSticks, drawStick, STICK_R } from '../../core/joystick.js';
 import { drawPop } from '../../core/pop.js';
-import { buildMap } from './map.js';
+import { buildMap, EMPTY } from './map.js';
 import { createWorld, addPlayer, step, P } from './sim.js';
-import { shoulder } from './combat.js';
 import { botInput, newBrain } from './bots.js';
+import { createControls } from './controls.js';
+import { encode, updateView, cleanInput } from './netsync.js';
 import {
   W, H, ZOOM, VW, VH, C, TEAM, drawWorld, drawSoldier, drawProjectiles, drawPickups,
-  drawParticles, drawAimLine, drawHud, drawGrenadeButton,
+  drawParticles, drawAimLine, drawHud,
 } from './draw.js';
 import { effects } from './fx.js';
 
-// Doodle Brigade : shooter 2D avec bottes à réaction. Mode Entraînement contre 3 bots,
-// le premier à KILLS_TO_WIN éliminations gagne.
-// Commandes : stick gauche = bouger (vers le haut = bottes), stick droit = viser ;
-// pousser le stick droit au-delà de l'anneau rouge = tirer. Bouton grenade au-dessus.
-// Au clavier : flèches / ZQSD / WASD, Espace = bottes, souris = viser, clic = tirer, G = grenade.
-const ME = 'moi';
-const BOTS = [['crayon', 'Crayon'], ['gomme', 'Gomme'], ['regle', 'Règle']];
+// Doodle Brigade : shooter 2D avec bottes à réaction. Deux entrées dans le hub :
+//  - Entraînement (solo) contre 3 bots ;
+//  - Multi (2 à 6 joueurs) : l'hôte fait tourner la simulation, les clients envoient leurs
+//    commandes et affichent les instantanés reçus (voir netsync.js).
+// Le premier à KILLS_TO_WIN éliminations gagne la manche.
 const KILLS_TO_WIN = 10;
-const DEAD_ZONE = 0.18, AIM_AT = 0.25, FIRE_AT = 0.8; // seuils du stick droit
-const GBTN = { x: W - 40, y: H - 165, r: 22 }; // bouton grenade
-const KEYS = {
-  left: ['ArrowLeft', 'KeyA', 'KeyQ'], right: ['ArrowRight', 'KeyD'],
-  fly: ['ArrowUp', 'KeyW', 'KeyZ', 'Space'], grenade: ['KeyG'],
-};
+const BOTS = [['crayon', 'Crayon'], ['gomme', 'Gomme'], ['regle', 'Règle']];
+const SEND_EVERY = 1 / 20, INPUT_EVERY = 1 / 30;
 
-export default {
-  id: 'brigade',
-  title: 'Doodle Brigade',
-  mode: 'solo',
-  orientation: 'landscape',
-  size: { w: W, h: H },
-  bg: C.paper,
+// Partie commune hôte / solo / client : caméra, commandes, effets, dessin, fin de manche.
+function createScene(core, world, getMe, nameOf) {
+  const { ctx } = core;
+  const cam = { x: 0, y: 0 };
+  const controls = createControls(core);
+  const fx = effects(core, world, getMe);
+  let t = 0, phase = 'play', endT = 0, pop = null;
 
-  thumb(ctx, w) {
-    const world = createWorld(buildMap());
-    const p = addPlayer(world, 'a');
-    Object.assign(p, { x: 330, y: 600, aim: -0.4, dir: 1, flying: true, weapon: 'bazooka' });
-    const k = w / 230;
-    ctx.save();
-    ctx.scale(k, k);
-    drawWorld(ctx, world.map, { x: 220, y: 480 });
-    drawSoldier(ctx, p, { x: 220, y: 480 }, 0.1);
-    ctx.restore();
-  },
-
-  create(core) {
-    const { ctx, signal } = core;
-    const world = createWorld(buildMap());
-    const me = addPlayer(world, ME, 0);
-    const names = new Map([[ME, 'Toi']]);
-    const colors = new Map([[ME, TEAM[0]]]);
-    const brains = new Map();
-    BOTS.forEach(([id, name], i) => {
-      addPlayer(world, id, i + 1);
-      names.set(id, name);
-      colors.set(id, TEAM[i + 1]);
-      brains.set(id, newBrain());
-    });
-
-    const stage = core.canvas.parentElement;
-    const inButton = (p) => Math.hypot(p.x - GBTN.x, p.y - GBTN.y) < GBTN.r + 8;
-    const sticks = createSticks(stage, signal, core.toLocal, W, inButton);
-    const cam = { x: 0, y: 0 };
-    const keys = new Set();
-    const fx = effects(core, world, me, cam);
-    let mouse = null, mouseFire = false, gPointer = null, t = 0, phase = 'play', endT = 0, pop = null;
-
-    // ----- Commandes PC et bouton grenade -----
-    addEventListener('keydown', (e) => {
-      if (Object.values(KEYS).flat().includes(e.code)) (keys.add(e.code), e.preventDefault());
-    }, { signal });
-    addEventListener('keyup', (e) => keys.delete(e.code), { signal });
-    stage.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
-    stage.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && (mouse = core.toLocal(e.clientX, e.clientY)), { signal });
-    stage.addEventListener('pointerdown', (e) => {
-      const p = core.toLocal(e.clientX, e.clientY);
-      if (inButton(p)) gPointer = e.pointerId;
-      else if (e.pointerType === 'mouse') e.button === 2 ? (gPointer = e.pointerId) : (mouseFire = true);
-    }, { signal });
-    const up = (e) => {
-      if (e.pointerId === gPointer) gPointer = null;
-      if (e.pointerType === 'mouse') mouseFire = false;
-    };
-    stage.addEventListener('pointerup', up, { signal });
-    stage.addEventListener('pointercancel', up, { signal });
-    const held = (action) => KEYS[action].some((k) => keys.has(k));
-
-    function readInput() {
-      const L = sticks.left, R = sticks.right, r = Math.hypot(R.x, R.y);
-      let mx, fly, aim = me.aim;
-      if (L.active) {
-        mx = Math.abs(L.x) > DEAD_ZONE ? L.x : 0;
-        fly = L.y < -0.45; // pousser le stick vers le haut = bottes
-      } else {
-        mx = held('right') - held('left');
-        fly = held('fly');
-      }
-      if (R.active && r > AIM_AT) aim = Math.atan2(R.y, R.x);
-      else if (mouse) {
-        const s = shoulder(me);
-        aim = Math.atan2(mouse.y / ZOOM - (s.y - cam.y), mouse.x / ZOOM - (s.x - cam.x));
-      } else if (mx) aim = mx > 0 ? 0 : Math.PI;
-      const fire = (R.active && r >= FIRE_AT) || mouseFire;
-      return { mx, fly, aim, fire, grenade: gPointer !== null || held('grenade') };
-    }
-
-    function scores() {
-      return [...world.players.values()]
-        .sort((a, b) => b.kills - a.kills)
-        .map((p) => [names.get(p.id), p.kills, colors.get(p.id)]);
-    }
-
-    function update(dt) {
+  const scene = {
+    cam, controls, fx,
+    get phase() {
+      return phase;
+    },
+    // À appeler à chaque image, après la mise à jour du monde.
+    update(dt, winnerId) {
       t += dt;
-      if (phase === 'end') {
-        if ((endT -= dt) <= 0) {
-          phase = 'over';
-          core.gameOver(me.kills);
-        }
-        fx.update(dt);
-        return;
-      }
-      if (phase === 'over') return;
-      const inputs = new Map([[ME, readInput()]]);
-      for (const [id, brain] of brains) inputs.set(id, botInput(world, world.players.get(id), brain, dt));
-      step(world, inputs, dt);
-      fx.consume(names);
+      fx.consume(nameOf);
       fx.update(dt);
-
-      const winner = [...world.players.values()].find((p) => p.kills >= KILLS_TO_WIN);
-      if (winner) {
+      const me = getMe();
+      if (phase === 'play' && winnerId != null) {
         phase = 'end';
         endT = 2.2;
-        pop = { text: winner === me ? 'VICTOIRE !' : `${names.get(winner.id)} gagne`, color: winner === me ? C.flame2 : C.red, t0: t };
-        core.sfx(winner === me ? 'win' : 'lose');
+        const won = winnerId === me?.id;
+        pop = { text: won ? 'VICTOIRE !' : `${nameOf(winnerId)} gagne`, color: won ? C.flame2 : C.red, t0: t };
+        core.sfx(won ? 'win' : 'lose');
+      } else if (phase === 'end' && (endT -= dt) <= 0) {
+        phase = 'over';
+        core.gameOver(me?.kills ?? 0);
       }
-
+      if (!me) return;
       // Caméra : suit le joueur en douceur, un peu en avance dans la direction de visée
       const tx = me.x + Math.cos(me.aim) * 50 - VW / 2, ty = me.y - P.h - VH / 2 + Math.sin(me.aim) * 25;
-      cam.x += (Math.max(0, Math.min(world.map.w - VW, tx)) - cam.x) * Math.min(1, dt * 6);
-      cam.y += (Math.max(0, Math.min(world.map.h - VH, ty)) - cam.y) * Math.min(1, dt * 6);
-    }
-
-    function render() {
+      const k = cam.placed ? Math.min(1, dt * 6) : 1; // première image : directement sur le joueur
+      cam.x += (Math.max(0, Math.min(world.map.w - VW, tx)) - cam.x) * k;
+      cam.y += (Math.max(0, Math.min(world.map.h - VH, ty)) - cam.y) * k;
+      cam.placed = true;
+    },
+    render(waiting) {
+      const me = getMe();
       ctx.save();
       const s = fx.shake;
       if (s) ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
       ctx.scale(ZOOM, ZOOM);
       drawWorld(ctx, world.map, cam);
       drawPickups(ctx, world, cam, t);
-      const R = sticks.right, aiming = R.active && Math.hypot(R.x, R.y) > AIM_AT;
-      if (aiming && me.alive) drawAimLine(ctx, me, cam, Math.hypot(R.x, R.y) >= FIRE_AT);
-      for (const p of world.players.values()) {
-        drawSoldier(ctx, p, cam, t, colors.get(p.id), p === me ? null : names.get(p.id));
-      }
+      if (me?.alive && controls.aiming) drawAimLine(ctx, me, cam, controls.firing);
+      for (const p of world.players.values()) drawSoldier(ctx, p, cam, t, TEAM[p.color % TEAM.length], p === me ? null : nameOf(p.id));
       drawProjectiles(ctx, world, cam);
       drawParticles(ctx, fx.particles, cam);
       ctx.restore();
 
-      drawHud(ctx, me, scores(), KILLS_TO_WIN);
+      const scores = [...world.players.values()].sort((a, b) => b.kills - a.kills)
+        .map((p) => [p === me ? 'Toi' : nameOf(p.id), p.kills, TEAM[p.color % TEAM.length]]);
+      if (me) drawHud(ctx, me, scores, KILLS_TO_WIN);
+      ctx.textAlign = 'center';
       if (fx.toast) {
         ctx.fillStyle = C.ink;
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.textAlign = 'center';
         ctx.fillText(fx.toast.text, W / 2, 40);
       }
-      if (!me.alive && phase === 'play') {
+      const big = waiting ? "En attente de l'hôte…" : me && !me.alive && phase === 'play' ? `Réapparition dans ${Math.ceil(me.respawn)}…` : null;
+      if (big) {
         ctx.fillStyle = C.red;
         ctx.font = '900 22px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`Réapparition dans ${Math.ceil(me.respawn)}…`, W / 2, H / 2);
+        ctx.fillText(big, W / 2, H / 2);
       }
-      drawStick(ctx, sticks.left, STICK_R + 30, H - STICK_R - 24, 'Bouger · haut = bottes');
-      drawStick(ctx, sticks.right, W - STICK_R - 30, H - STICK_R - 24, 'Viser · loin = tirer', FIRE_AT);
-      drawGrenadeButton(ctx, GBTN.x, GBTN.y, GBTN.r, me.grenades, gPointer !== null);
+      controls.draw(ctx, me);
       if (pop) drawPop(ctx, pop, t, W / 2, H / 2 - 30, 48);
+    },
+  };
+  return scene;
+}
+
+const winnerOf = (world) => [...world.players.values()].find((p) => p.kills >= KILLS_TO_WIN)?.id ?? null;
+
+// Solo ou hôte : fait tourner la simulation.
+function createHost(core) {
+  const { room, signal } = core;
+  const world = createWorld(buildMap());
+  const myId = room ? room.id : 'moi';
+  const me = addPlayer(world, myId, 0);
+  const botNames = new Map(), brains = new Map(), remote = new Map();
+  const nameOf = (id) => (room ? (room.names?.get(id) ?? '…') : botNames.get(id));
+
+  if (!room) {
+    BOTS.forEach(([id, name], i) => {
+      addPlayer(world, id, i + 1);
+      botNames.set(id, name);
+      brains.set(id, newBrain());
+    });
+  } else {
+    for (const id of room.peers()) addPlayer(world, id);
+    room.on('join', (id) => {
+      if (!world.players.has(id)) addPlayer(world, id);
+      room.send({ t: 'map', gone: world.gone }, id);
+    }, signal);
+    room.on('leave', (id) => (world.players.delete(id), remote.delete(id)), signal);
+    room.on('message', ({ from, data }) => data?.t === 'in' && remote.set(from, cleanInput(data.i)), signal);
+  }
+
+  const scene = createScene(core, world, () => me, nameOf);
+  let pending = [], sendT = 0;
+
+  function update(dt) {
+    if (scene.phase === 'over') return;
+    const inputs = new Map([[myId, scene.controls.read(me, scene.cam)], ...remote]);
+    for (const [id, brain] of brains) inputs.set(id, botInput(world, world.players.get(id), brain, dt));
+    step(world, inputs, dt);
+    if (room) pending.push(...world.events);
+    const winner = winnerOf(world);
+    scene.update(dt, winner); // consomme world.events (effets locaux)
+    if (room && (sendT -= dt) <= 0) {
+      room.send(encode(world, pending, winner));
+      pending = [];
+      sendT = SEND_EVERY;
     }
+  }
 
-    // Caméra placée d'emblée sur le joueur (pas de travelling au lancement)
-    cam.x = Math.max(0, Math.min(world.map.w - VW, me.x - VW / 2));
-    cam.y = Math.max(0, Math.min(world.map.h - VH, me.y - VH / 2));
+  return {
+    start: () => core.loop.start(update, () => scene.render(false)),
+    get me() { return me; }, // lu par les tests
+  };
+}
 
-    return {
-      start: () => core.loop.start(update, render),
-      get me() { return me; }, // lu par les tests
-    };
-  },
-};
+// Client en ligne : envoie ses commandes, affiche ce que l'hôte renvoie.
+function createClient(core) {
+  const { room, signal } = core;
+  const view = createWorld(buildMap()); // même forme qu'un monde, rempli par les instantanés
+  const snaps = [];
+  let winner = null, sendT = 0;
+  const nameOf = (id) => room.names?.get(id) ?? '…';
+  const getMe = () => view.players.get(room.id);
 
+  room.on('message', ({ data }) => {
+    if (data?.t === 'snap') {
+      snaps.push({ ...data, time: performance.now() });
+      if (snaps.length > 20) snaps.shift();
+      for (const e of data.e ?? []) if (e.type === 'crate') view.map.tiles[e.k] = EMPTY;
+      view.events.push(...(data.e ?? []));
+      winner = data.w;
+    } else if (data?.t === 'map') for (const k of data.gone ?? []) view.map.tiles[k] = EMPTY;
+  }, signal);
+
+  const scene = createScene(core, view, getMe, nameOf);
+
+  function update(dt) {
+    if (scene.phase === 'over') return;
+    const input = scene.controls.read(getMe(), scene.cam);
+    if ((sendT -= dt) <= 0) {
+      room.send({ t: 'in', i: input });
+      sendT = INPUT_EVERY;
+    }
+    updateView(view, snaps, performance.now(), room.id, input.aim);
+    scene.update(dt, winner);
+  }
+
+  return { start: () => core.loop.start(update, () => scene.render(!getMe())) };
+}
+
+function makeGame(mode) {
+  return {
+    id: mode === 'multi' ? 'brigade-multi' : 'brigade',
+    title: 'Doodle Brigade',
+    mode,
+    orientation: 'landscape',
+    size: { w: W, h: H },
+    bg: C.paper,
+
+    thumb(ctx, w) {
+      const world = createWorld(buildMap());
+      const a = addPlayer(world, 'a');
+      Object.assign(a, { x: 330, y: 600, aim: -0.4, dir: 1, flying: true, weapon: 'bazooka' });
+      const k = w / 230;
+      ctx.save();
+      ctx.scale(k, k);
+      drawWorld(ctx, world.map, { x: 220, y: 480 });
+      drawSoldier(ctx, a, { x: 220, y: 480 }, 0.1);
+      if (mode === 'multi') {
+        const b = addPlayer(world, 'b');
+        Object.assign(b, { x: 400, y: 620, aim: Math.PI + 0.3, dir: -1, onGround: true });
+        drawSoldier(ctx, b, { x: 220, y: 480 }, 0.1, TEAM[1]);
+      }
+      ctx.restore();
+    },
+
+    create: (core) => (core.room && !core.room.isHost ? createClient(core) : createHost(core)),
+  };
+}
+
+export default makeGame('solo');
+export const multi = makeGame('multi');

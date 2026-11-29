@@ -26,10 +26,11 @@ const CRATES = [
 // Points d'apparition (tuile où se posent les pieds).
 export const SPAWNS = [[5, 31], [58, 31], [31, 32], [16, 16], [53, 23], [30, 8]];
 
-// Armes à ramasser : [tuile x, tuile du sol, arme].
+// Objets à ramasser : [tuile x, tuile du sol, objet] (une arme, ou une trousse de soin).
 export const PICKUPS = [
   [10, 31, 'smg'], [54, 31, 'shotgun'], [35, 8, 'sniper'], [46, 16, 'bazooka'],
   [14, 25, 'shotgun'], [30, 14, 'smg'], [38, 26, 'bazooka'],
+  [23, 22, 'medkit'], [56, 23, 'medkit'], [7, 9, 'medkit'], [36, 32, 'bigkit'], [55, 9, 'bigkit'],
 ];
 
 export function buildMap() {

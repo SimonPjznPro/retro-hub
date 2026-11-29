@@ -1,34 +1,40 @@
 import { TILE, PICKUPS } from './map.js';
-import { P, stepBody } from './physics.js';
-import { WEAPONS, GRENADE, fire, throwGrenade, stepBullets, stepGrenades, stepPickups } from './combat.js';
+import { stepBody } from './physics.js';
+import { GRENADE, equip, fire, startReload, stepWeapon, throwGrenade, stepBullets, stepGrenades, stepPickups } from './combat.js';
 
 export { P } from './physics.js';
 
 // Simulation de Doodle Brigade (logique pure, testée dans tests/brigade.test.js).
-// Le même code tournera chez l'hôte en multi : step(world, inputs, dt) fait avancer le monde.
+// En multi, seul l'hôte la fait tourner : step(world, inputs, dt) fait avancer le monde.
 //
-// Entrées d'un joueur : { mx: -1..1, fly: bool (bottes), aim: angle (rad), fire: bool, grenade: bool }.
+// Entrées d'un joueur : { mx: -1..1, fly, aim (rad), fire, grenade, reload } (booléens sauf mx/aim).
 // world.events : ce qui s'est passé (tirs, explosions, morts…), à vider par l'affichage.
-const HP = 100, REGEN_DELAY = 3, REGEN = 12;
+const HP = 100;
 
 export function createWorld(map, rand = Math.random) {
   return {
     map, rand, time: 0,
     players: new Map(), bullets: [], grenades: [], events: [],
-    pickups: PICKUPS.map(([i, j, weapon]) => ({ x: i * TILE + TILE / 2, y: j * TILE, weapon, wait: 0 })),
+    gone: [], // caisses détruites (indices de tuiles)
+    pickups: PICKUPS.map(([i, j, item]) => ({ x: i * TILE + TILE / 2, y: j * TILE, item, wait: 0 })),
   };
 }
 
 function reset(p, spawn) {
   Object.assign(p, {
     x: spawn.x, y: spawn.y, vx: 0, vy: 0, fuel: 1, onGround: false, flying: false,
-    hp: HP, alive: true, respawn: 0, hurt: 0, lastHit: -99,
-    weapon: 'pistol', ammo: WEAPONS.pistol.ammo, cool: 0, grenades: GRENADE.count, grenadeHeld: false,
+    hp: HP, alive: true, respawn: 0, hurt: 0, cool: 0,
+    grenades: GRENADE.count, grenadeHeld: false, reloadHeld: false,
   });
+  equip(p, 'pistol');
 }
 
+// color : indice de couleur du soldat (le plus petit libre par défaut).
 export function addPlayer(world, id, spawnIndex = world.players.size) {
-  const p = { id, aim: 0, dir: 1, kills: 0, deaths: 0 };
+  const used = new Set([...world.players.values()].map((q) => q.color));
+  let color = 0;
+  while (used.has(color)) color++;
+  const p = { id, color, aim: 0, dir: 1, kills: 0, deaths: 0 };
   reset(p, world.map.spawns[spawnIndex % world.map.spawns.length]);
   world.players.set(id, p);
   return p;
@@ -52,10 +58,11 @@ function stepPlayer(world, p, input, dt) {
   p.aim = input.aim ?? p.aim;
   stepBody(world.map, p, input, dt);
   p.hurt = Math.max(0, p.hurt - dt);
-  if (world.time - p.lastHit > REGEN_DELAY) p.hp = Math.min(HP, p.hp + REGEN * dt);
 
-  p.cool -= dt;
-  if (input.fire && p.cool <= 0) fire(world, p);
+  stepWeapon(world, p, dt);
+  if (input.reload && !p.reloadHeld) startReload(world, p);
+  p.reloadHeld = !!input.reload;
+  if (input.fire) fire(world, p);
   // Grenade : une par appui (il faut relâcher pour relancer)
   if (input.grenade && !p.grenadeHeld && p.grenades > 0) throwGrenade(world, p);
   p.grenadeHeld = !!input.grenade;

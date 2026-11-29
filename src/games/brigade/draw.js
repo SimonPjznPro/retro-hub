@@ -228,11 +228,25 @@ export function drawPickups(ctx, world, cam, t) {
   for (const k of world.pickups) {
     if (k.wait > 0) continue;
     const x = k.x - cam.x, y = k.y - cam.y - 10 + Math.sin(t * 3 + k.x) * 2;
-    ctx.fillStyle = 'rgb(255 210 63 / .45)';
+    const heal = !WEAPONS[k.item], big = k.item === 'bigkit';
+    ctx.fillStyle = heal ? 'rgb(128 237 153 / .5)' : 'rgb(255 210 63 / .45)';
     ctx.beginPath();
-    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.arc(x, y, big ? 13 : 11, 0, Math.PI * 2);
     ctx.fill();
-    drawGun(ctx, k.weapon, x - WEAPONS[k.weapon].len / 2, y, 0);
+    if (!heal) {
+      drawGun(ctx, k.item, x - WEAPONS[k.item].len / 2, y, 0);
+      continue;
+    }
+    // Trousse de soin : boîte blanche à croix rouge (plus grosse pour la grande)
+    const s = big ? 9 : 6.5;
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x - s, y - s * 0.8, s * 2, s * 1.6);
+    ctx.strokeRect(x - s, y - s * 0.8, s * 2, s * 1.6);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(x - s * 0.15 - 1, y - s * 0.55, s * 0.3 + 2, s * 1.1);
+    ctx.fillRect(x - s * 0.55, y - s * 0.15 - 1, s * 1.1, s * 0.3 + 2);
   }
 }
 
@@ -281,11 +295,18 @@ export function drawHud(ctx, me, scores, killsToWin) {
   ctx.fillStyle = C.ink;
   ctx.font = 'bold 12px system-ui, sans-serif';
   const w = WEAPONS[me.weapon];
-  ctx.fillText(`${w.name}${me.ammo > 0 ? ` · ${me.ammo}` : ''}`, 14, 66);
+  ctx.fillText(`${w.name}  ${me.mag} / ${me.spare < 0 ? '∞' : me.spare}`, 14, 66);
+  if (me.reloading > 0) {
+    // Barre de recharge
+    ctx.fillStyle = 'rgb(29 29 39 / .25)';
+    ctx.fillRect(14, 70, 110, 3);
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(14, 70, 110 * (1 - me.reloading / w.reload), 3);
+  }
   for (let i = 0; i < me.grenades; i++) {
     ctx.fillStyle = '#3f6212';
     ctx.beginPath();
-    ctx.arc(19 + i * 13, 78, 4.5, 0, Math.PI * 2);
+    ctx.arc(19 + i * 13, 84, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
   // Scores, du meilleur au moins bon
@@ -301,21 +322,39 @@ export function drawHud(ctx, me, scores, killsToWin) {
   ctx.globalAlpha = 1;
 }
 
-export function drawGrenadeButton(ctx, x, y, r, count, pressed) {
-  ctx.globalAlpha = count ? (pressed ? 0.75 : 0.45) : 0.15;
+// Bouton rond (grenade ou recharger). b = { x, y, r }. busy : recharge en cours (icône qui tourne).
+export function drawButton(ctx, b, kind, label, pressed, busy = false) {
+  const { x, y, r } = b;
+  ctx.save();
+  ctx.globalAlpha = kind === 'grenade' && !label ? 0.15 : pressed ? 0.75 : 0.45;
   ctx.fillStyle = C.ink;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3f6212';
-  ctx.beginPath();
-  ctx.arc(x, y + 2, r * 0.38, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(x - 2, y - r * 0.5, 4, 5);
+  if (kind === 'grenade') {
+    ctx.fillStyle = '#3f6212';
+    ctx.beginPath();
+    ctx.arc(x, y + 2, r * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x - 2, y - r * 0.5, 4, 5);
+  } else {
+    // Flèche circulaire
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = 2.5;
+    const a0 = busy ? performance.now() / 120 : 0;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.45, a0, a0 + Math.PI * 1.5);
+    ctx.stroke();
+    const ex = x + Math.cos(a0 + Math.PI * 1.5) * r * 0.45, ey = y + Math.sin(a0 + Math.PI * 1.5) * r * 0.45;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 10px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(count, x + r * 0.6, y + r * 0.75);
+  if (label !== '') ctx.fillText(label, x + r * 0.6, y + r * 0.75);
+  ctx.restore();
 }
-

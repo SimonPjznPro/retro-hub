@@ -1,4 +1,4 @@
-import { WEAPONS } from './combat.js';
+import { WEAPONS, HEALS } from './combat.js';
 
 // Effets de Doodle Brigade : transforme les événements de la simulation (world.events) en
 // particules, sons (atténués avec la distance), tremblements et petits messages.
@@ -21,12 +21,18 @@ const SOUNDS = {
   pickup: [{ freq: 600, to: 1200, dur: 0.12, type: 'square', vol: 0.12 }],
   death: [{ freq: 400, to: 80, dur: 0.4, type: 'sawtooth', vol: 0.15 }],
   spawn: [{ freq: 300, to: 900, dur: 0.2, type: 'triangle', vol: 0.1 }],
+  reload: [{ freq: 220, dur: 0.05, type: 'square', vol: 0.1 }, { freq: 330, dur: 0.05, type: 'square', vol: 0.1, at: 0.12 }],
+  heal: [{ freq: 500, to: 1000, dur: 0.15, type: 'triangle', vol: 0.15 }, { freq: 750, to: 1300, dur: 0.15, type: 'triangle', vol: 0.1, at: 0.1 }],
 };
 const HEAR = 520; // au-delà, on n'entend plus rien
 
-export function effects(core, world, me, cam) {
+// getMe() : le soldat du joueur local (peut être absent au tout début d'une partie en ligne).
+export function effects(core, world, getMe) {
   const fx = { particles: [], shake: 0, toast: null };
-  const dist = (e) => Math.hypot(e.x - me.x, e.y - me.y);
+  const dist = (e) => {
+    const me = getMe();
+    return me ? Math.hypot(e.x - me.x, e.y - me.y) : 0;
+  };
   // Son atténué selon la distance au joueur
   const play = (notes, e) => {
     const k = e ? Math.max(0, 1 - dist(e) / HEAR) : 1;
@@ -41,6 +47,7 @@ export function effects(core, world, me, cam) {
   const toast = (text) => (fx.toast = { text, t: 1.6 });
 
   fx.consume = (names) => {
+    const me = getMe() ?? {};
     for (const e of world.events) {
       switch (e.type) {
         case 'shot':
@@ -73,13 +80,19 @@ export function effects(core, world, me, cam) {
           play(SOUNDS.bounce, e);
           break;
         case 'pickup':
-          if (e.id === me.id) (play(SOUNDS.pickup), toast(`${WEAPONS[e.weapon].name} !`));
+          if (e.id === me.id) {
+            play(HEALS[e.item] ? SOUNDS.heal : SOUNDS.pickup);
+            toast(HEALS[e.item] ? `Soin +${HEALS[e.item].hp}` : `${WEAPONS[e.item].name} !`);
+          }
+          break;
+        case 'reload':
+          if (e.id === me.id) play(SOUNDS.reload);
           break;
         case 'death':
           play(SOUNDS.death, e);
           burst(e.x, e.y, 16, { color: '#1d1d27', speed: 170, size: 2.5, life: 0.6 });
-          if (e.id === me.id) (core.buzz(150), (fx.shake = 8), toast(`Éliminé par ${names.get(e.by) ?? '…'}`));
-          else if (e.by === me.id) toast(`${names.get(e.id)} éliminé !`);
+          if (e.id === me.id) (core.buzz(150), (fx.shake = 8), toast(`Éliminé par ${names(e.by) ?? '…'}`));
+          else if (e.by === me.id) toast(`${names(e.id)} éliminé !`);
           break;
         case 'spawn':
           play(SOUNDS.spawn, e);
