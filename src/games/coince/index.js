@@ -1,8 +1,9 @@
 import { drawStickman } from '../../core/stickman.js';
+import { drawPop } from '../../core/pop.js';
 import { makeLevel, COLS, NEED } from './levels.js';
 import {
   W, H, CW, U, BASE, BAR, C,
-  floorY, drawCorridor, drawJaws, drawHint, drawHud, drawButtons, drawPop,
+  floorY, drawCorridor, drawJaws, drawHint, drawHud, drawButtons,
 } from './draw.js';
 
 // M. Coincé!! : deux mâchoires en escalier se referment, il faut se glisser
@@ -167,7 +168,7 @@ export default {
         drawJaws(ctx, lvl, d);
       }
       if (stage === 1 && (phase === 'enter' || phase === 'wait')) drawHint(ctx, lvl, d);
-      if (pop) drawPop(ctx, pop, t);
+      if (pop) drawPop(ctx, pop, t, W / 2, 190);
       ctx.restore();
 
       drawHud(ctx, stage, lives, timeLeft);

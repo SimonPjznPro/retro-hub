@@ -1,6 +1,6 @@
 import { COLS } from './levels.js';
 
-// Dessin de M. Coincé : couloir, mâchoires, HUD, boutons, textes qui "pop".
+// Dessin de M. Coincé : couloir, mâchoires, HUD, boutons.
 export const W = 360, H = 640;
 export const CW = W / COLS; // largeur d'une colonne
 export const U = 24; // hauteur d'un cran
@@ -105,25 +105,4 @@ export function drawButtons(ctx, pressed) {
     ctx.lineTo(cx - 18 * dir, cy + 20 + (on ? 3 : 0));
     ctx.fill();
   }
-}
-
-// Texte qui apparaît en grossissant puis s'efface ("OUF !", "AÏE !").
-export function drawPop(ctx, pop, now) {
-  const age = now - pop.t0;
-  if (age > 0.9) return;
-  const s = age < 0.12 ? 0.4 + (age / 0.12) * 0.9 : 1.3 - Math.min(0.3, (age - 0.12) * 2);
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, (0.9 - age) * 5);
-  ctx.translate(W / 2, 190);
-  ctx.rotate(-0.08);
-  ctx.scale(s, s);
-  ctx.font = '900 64px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = C.ink;
-  ctx.strokeText(pop.text, 0, 0);
-  ctx.fillStyle = pop.color;
-  ctx.fillText(pop.text, 0, 0);
-  ctx.restore();
 }
