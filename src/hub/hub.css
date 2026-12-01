@@ -50,4 +50,12 @@
 .menu-mode:active { transform: scale(.97); }
 .menu-label { flex: 1; }
 .menu-best { font-size: .8rem; font-weight: 400; opacity: .7; }
+.perso { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.perso-row { display: flex; align-items: center; gap: 8px; background: var(--card); padding: 6px 8px; font-weight: 700; }
+.perso-slot { width: 4.5em; opacity: .7; font-size: .85rem; text-transform: uppercase; }
+.perso-name { flex: 1; text-align: center; }
+.perso-row button { width: 40px; height: 40px; font: inherit; font-size: 1.3rem; background: none; color: inherit; border: 2px solid currentColor; cursor: pointer; }
+.perso-actions { display: flex; gap: 10px; width: 100%; }
+.perso-actions .menu-mode { flex: 1; justify-content: center; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+button.menu-back { background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .menu-join { justify-content: center; background: none; border: 2px dashed var(--accent2); color: var(--accent2); }

@@ -18,7 +18,7 @@
 | 8b | ↳ Mr. Squeeze : sombre, néons qui soulignent les formes, quasi sans texture | ✅ |
 | 8c | ↳ Mr. Ouch : décor et projectiles semi-réalistes, flèches d'alerte en dégradé | ✅ |
 | 8d | ↳ Mr. Nope : décor réaliste, beaux effets visuels | ✅ |
-| 8e | ↳ Doodle Brigade : soldat personnalisable (tête, torse, bras, jambes) + menu | ⏳ |
+| 8e | ↳ Doodle Brigade : soldat personnalisable (tête, torse, bras, jambes) + menu | ✅ |
 
 ## Idées en attente
 - Doodle Brigade : mode équipes, bots dans les parties en ligne, prédiction locale du déplacement (si le jeu en 4G semble « mou »), plusieurs cartes.

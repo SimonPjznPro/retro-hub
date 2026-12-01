@@ -7,7 +7,8 @@ export { P } from './physics.js';
 // Simulation de Doodle Brigade (logique pure, testée dans tests/brigade.test.js).
 // En multi, seul l'hôte la fait tourner : step(world, inputs, dt) fait avancer le monde.
 //
-// Entrées d'un joueur : { mx: -1..1, fly, aim (rad), fire, grenade, reload } (booléens sauf mx/aim).
+// Entrées d'un joueur : { mx: -1..1, fly, aim (rad), fire, grenade, reload, look? } (booléens sauf mx/aim/look).
+// look : tenue (voir look.js), envoyée par les clients en ligne.
 // world.events : ce qui s'est passé (tirs, explosions, morts…), à vider par l'affichage.
 const HP = 100;
 
@@ -48,6 +49,7 @@ function bestSpawn(world, p) {
 }
 
 function stepPlayer(world, p, input, dt) {
+  if (input.look) p.look = input.look;
   if (!p.alive) {
     if ((p.respawn -= dt) <= 0) {
       reset(p, bestSpawn(world, p));

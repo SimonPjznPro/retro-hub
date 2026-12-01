@@ -9,6 +9,8 @@ import {
   drawParticles, drawAimLine, drawHud,
 } from './draw.js';
 import { effects } from './fx.js';
+import { myLook, randomLook } from './look.js';
+import { openEditor } from './editor.js';
 
 // Doodle Brigade : shooter 2D avec bottes à réaction. Deux entrées dans le hub :
 //  - Entraînement (solo) contre 3 bots ;
@@ -100,12 +102,13 @@ function createHost(core) {
   const world = createWorld(buildMap());
   const myId = room ? room.id : 'moi';
   const me = addPlayer(world, myId, 0);
+  me.look = myLook();
   const botNames = new Map(), brains = new Map(), remote = new Map();
   const nameOf = (id) => (room ? (room.names?.get(id) ?? '…') : botNames.get(id));
 
   if (!room) {
     BOTS.forEach(([id, name], i) => {
-      addPlayer(world, id, i + 1);
+      addPlayer(world, id, i + 1).look = randomLook();
       botNames.set(id, name);
       brains.set(id, newBrain());
     });
@@ -149,6 +152,7 @@ function createClient(core) {
   const view = createWorld(buildMap()); // même forme qu'un monde, rempli par les instantanés
   const snaps = [];
   let winner = null, sendT = 0;
+  const look = myLook();
   const nameOf = (id) => room.names?.get(id) ?? '…';
   const getMe = () => view.players.get(room.id);
 
@@ -168,7 +172,7 @@ function createClient(core) {
     if (scene.phase === 'over') return;
     const input = scene.controls.read(getMe(), scene.cam);
     if ((sendT -= dt) <= 0) {
-      room.send({ t: 'in', i: input });
+      room.send({ t: 'in', i: { ...input, l: look } });
       sendT = INPUT_EVERY;
     }
     updateView(view, snaps, performance.now(), room.id, input.aim);
@@ -187,11 +191,12 @@ function makeGame(mode) {
     orientation: 'landscape',
     size: { w: W, h: H },
     bg: C.paper,
+    customize: openEditor,
 
     thumb(ctx, w) {
       const world = createWorld(buildMap());
       const a = addPlayer(world, 'a');
-      Object.assign(a, { x: 330, y: 600, aim: -0.4, dir: 1, flying: true, weapon: 'bazooka' });
+      Object.assign(a, { x: 330, y: 600, aim: -0.4, dir: 1, flying: true, weapon: 'bazooka', look: myLook() });
       const k = w / 230;
       ctx.save();
       ctx.scale(k, k);
@@ -199,7 +204,7 @@ function makeGame(mode) {
       drawSoldier(ctx, a, { x: 220, y: 480 }, 0.1);
       if (mode === 'multi') {
         const b = addPlayer(world, 'b');
-        Object.assign(b, { x: 400, y: 620, aim: Math.PI + 0.3, dir: -1, onGround: true });
+        Object.assign(b, { x: 400, y: 620, aim: Math.PI + 0.3, dir: -1, onGround: true, look: '2311' });
         drawSoldier(ctx, b, { x: 220, y: 480 }, 0.1, TEAM[1]);
       }
       ctx.restore();

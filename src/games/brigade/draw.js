@@ -1,6 +1,7 @@
 import { TILE, CRATE } from './map.js';
 import { P } from './physics.js';
 import { WEAPONS, shoulder } from './combat.js';
+import { drawLook, DEFAULT_LOOK } from './look.js';
 
 // Dessin de Doodle Brigade, style "gribouillis sur cahier" : papier quadrillé, décors cernés d'encre.
 export const W = 640, H = 360;
@@ -121,6 +122,16 @@ export function drawSoldier(ctx, p, cam, t, color = C.ink, name = null) {
   else (a1 = 0.35 * p.dir, a2 = -0.1 * p.dir);
   const foot = (a) => [x + Math.sin(a) * 13, hip + Math.cos(a) * 13];
   const [f1x, f1y] = foot(a1), [f2x, f2y] = foot(a2);
+  const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
+  const hx = nx + ca * 9, hy = sh + sa * 9; // main sur la poignée
+  // Repères pour les pièces de la tenue (look.js)
+  const g = {
+    hip: { x, y: hip }, neck: { x: nx, y: neck }, sh: { x: nx, y: sh }, hx: nx, hy: neck - 6,
+    feet: [[f1x, f1y], [f2x, f2y]], hands: [[hx, hy], [nx + ca * 15, sh + sa * 15]],
+    aim: p.aim, dir: p.dir, face: ca < 0 ? -1 : 1, t,
+  };
+  const look = p.look ?? DEFAULT_LOOK;
+  drawLook(ctx, look, 'back', g);
 
   ctx.strokeStyle = ink;
   ctx.lineCap = 'round';
@@ -149,8 +160,6 @@ export function drawSoldier(ctx, p, cam, t, color = C.ink, name = null) {
   }
 
   // Bras et arme : vers la visée
-  const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
-  const hx = nx + ca * 9, hy = sh + sa * 9; // main sur la poignée
   ctx.strokeStyle = ink;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -172,6 +181,7 @@ export function drawSoldier(ctx, p, cam, t, color = C.ink, name = null) {
     ctx.arc(ex + px * k, ey + py * k, 1.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  drawLook(ctx, look, 'front', g);
 
   if (name) {
     ctx.fillStyle = color;

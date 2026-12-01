@@ -116,4 +116,12 @@ export function renderMenu(root, modes) {
     j.textContent = 'Rejoindre une partie (code ou QR)';
     list.append(j);
   }
+  if (g.customize) {
+    // Personnalisation propre au jeu (ex. tenue du soldat), affichée à la place du menu
+    const c = document.createElement('button');
+    c.className = 'menu-mode menu-join';
+    c.textContent = 'Personnaliser';
+    c.onclick = () => g.customize(root, () => renderMenu(root, modes));
+    list.append(c);
+  }
 }

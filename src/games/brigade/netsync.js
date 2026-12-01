@@ -1,5 +1,6 @@
 import { WEAPON_KEYS } from './combat.js';
 import { interpolate } from '../../core/netutil.js';
+import { cleanLook } from './look.js';
 
 // Synchronisation réseau de Doodle Brigade (l'hôte fait autorité).
 //  - client -> hôte : { t: 'in', i: entrées }  (30 fois par seconde)
@@ -19,6 +20,7 @@ export function cleanInput(i) {
     mx: Math.max(-1, Math.min(1, Number(i.mx) || 0)),
     aim: Number.isFinite(aim) ? aim : undefined,
     fly: !!i.fly, fire: !!i.fire, grenade: !!i.grenade, reload: !!i.reload,
+    look: cleanLook(i.l),
   };
 }
 
@@ -30,7 +32,7 @@ export function encode(world, events, winner) {
       p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), r2(p.aim), p.dir,
       (p.onGround ? F_GROUND : 0) | (p.flying ? F_FLY : 0) | (p.alive ? F_ALIVE : 0) | (p.hurt > 0 ? F_HURT : 0),
       Math.ceil(p.hp), WEAPON_KEYS.indexOf(p.weapon), p.mag, p.spare, p.grenades, r2(p.fuel),
-      p.kills, p.deaths, r1(p.respawn), r1(p.reloading), p.color,
+      p.kills, p.deaths, r1(p.respawn), r1(p.reloading), p.color, p.look,
     ]),
     b: world.bullets.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), WEAPON_KEYS.indexOf(b.weapon)]),
     g: world.grenades.map((g) => [Math.round(g.x), Math.round(g.y), r1(g.fuse)]),
@@ -41,9 +43,9 @@ export function encode(world, events, winner) {
 }
 
 function decodePlayer(a, p = {}) {
-  const [id, x, y, vx, vy, aim, dir, f, hp, wi, mag, spare, grenades, fuel, kills, deaths, respawn, reloading, color] = a;
+  const [id, x, y, vx, vy, aim, dir, f, hp, wi, mag, spare, grenades, fuel, kills, deaths, respawn, reloading, color, look] = a;
   return Object.assign(p, {
-    id, x, y, vx, vy, aim, dir, hp, mag, spare, grenades, fuel, kills, deaths, respawn, reloading, color,
+    id, x, y, vx, vy, aim, dir, hp, mag, spare, grenades, fuel, kills, deaths, respawn, reloading, color, look,
     onGround: !!(f & F_GROUND), flying: !!(f & F_FLY), alive: !!(f & F_ALIVE), hurt: f & F_HURT ? 0.1 : 0,
     weapon: WEAPON_KEYS[wi] ?? 'pistol',
   });

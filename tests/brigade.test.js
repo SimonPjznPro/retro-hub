@@ -168,10 +168,24 @@ test('Brigade : une partie de bots se termine (10 éliminations) sans planter', 
 
 // ----- Réseau -----
 import { encode, updateView, cleanInput, DELAY } from '../src/games/brigade/netsync.js';
+import { cleanLook, randomLook, DEFAULT_LOOK, PARTS, SLOTS } from '../src/games/brigade/look.js';
+
+test('Brigade tenue : bornée, et transmise du client à tous par l’hôte', () => {
+  assert.equal(cleanLook('9999'), SLOTS.map(([k]) => PARTS[k].length - 1).join(''));
+  for (const bad of [null, 12, '12', 'abcd', '12345']) assert.equal(cleanLook(bad), DEFAULT_LOOK);
+  const l = randomLook(lcg(3));
+  assert.equal(cleanLook(l), l);
+  const world = createWorld(buildMap(), lcg(1));
+  addPlayer(world, 'a');
+  step(world, new Map([['a', cleanInput({ l })]]), 0.016);
+  const view = createWorld(buildMap());
+  updateView(view, [{ ...JSON.parse(JSON.stringify(encode(world, [], null))), time: 0 }], 0, 'b');
+  assert.equal(view.players.get('a').look, l);
+});
 
 test('Brigade réseau : une commande reçue est bornée et nettoyée', () => {
   assert.deepEqual(cleanInput({ mx: 99, aim: 'x', fly: 1, fire: 0, grenade: 'oui', hack: true }),
-    { mx: 1, aim: undefined, fly: true, fire: false, grenade: true, reload: false });
+    { mx: 1, aim: undefined, fly: true, fire: false, grenade: true, reload: false, look: DEFAULT_LOOK });
   assert.deepEqual(cleanInput(null), {});
   assert.equal(cleanInput({ mx: -5 }).mx, -1);
 });
