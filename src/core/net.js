@@ -27,7 +27,9 @@ function explain(err) {
     network: 'Pas de connexion au serveur de mise en relation.',
     'server-error': 'Serveur de mise en relation indisponible.',
     'socket-error': 'Serveur de mise en relation indisponible.',
-    timeout: 'La connexion a pris trop de temps.',
+    timeout: 'Pas de réponse du serveur de mise en relation.',
+    // Hôte trouvé, mais la liaison directe échoue (réseaux différents, 4G…) et il n'y a pas de relais.
+    p2p: "Partie trouvée, mais impossible de relier les deux appareils. Mettez-les sur le même Wi-Fi.",
   };
   return new Error(map[err?.type] ?? err?.message ?? 'Erreur réseau');
 }
@@ -115,9 +117,11 @@ export function joinRoom(code) {
       peer.destroy();
       reject(explain(err));
     };
-    const timer = setTimeout(() => fail({ type: 'timeout' }), JOIN_TIMEOUT);
+    let timer = setTimeout(() => fail({ type: 'timeout' }), JOIN_TIMEOUT);
     peer.on('error', fail);
     peer.on('open', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fail({ type: 'p2p' }), JOIN_TIMEOUT);
       const hostId = PREFIX + code;
       const { room, attach } = makeRoom(peer, { code, isHost: false, hostId });
       const conn = peer.connect(hostId, { reliable: true });
