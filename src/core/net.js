@@ -19,6 +19,24 @@ import { randomCode } from './netutil.js';
 const PREFIX = 'retrohub-';
 const JOIN_TIMEOUT = 10000;
 
+// Serveurs pour relier deux appareils : STUN (connexion directe) puis relais TURN Metered
+// (réseaux mobiles, NAT stricts). Les relais publics de PeerJS n'existent plus.
+// L'identifiant est forcément visible dans l'appli (WebRTC) : au pire, quelqu'un use le quota gratuit.
+const TURN_USER = '8ef94e17022dc561bebfea01', TURN_PASS = 'ZbBbMBO15mJ5nd9M';
+const turn = (urls) => ({ urls, username: TURN_USER, credential: TURN_PASS });
+const PEER_OPTIONS = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: ['stun:stun.relay.metered.ca:80', 'stun:stun.l.google.com:19302'] },
+      turn('turn:global.relay.metered.ca:80'),
+      turn('turn:global.relay.metered.ca:80?transport=tcp'),
+      turn('turn:global.relay.metered.ca:443'),
+      turn('turns:global.relay.metered.ca:443?transport=tcp'),
+    ],
+  },
+};
+
 // Messages d'erreur PeerJS -> phrases compréhensibles.
 function explain(err) {
   const map = {
@@ -82,7 +100,7 @@ export function hostRoom({ maxPlayers = 6 } = {}) {
   return new Promise((resolve, reject) => {
     const attempt = (n) => {
       const code = randomCode();
-      const peer = new Peer(PREFIX + code, { debug: 0 });
+      const peer = new Peer(PREFIX + code, PEER_OPTIONS);
       peer.on('open', (id) => {
         const { room, attach } = makeRoom(peer, { code, isHost: true, hostId: id });
         peer.on('connection', (conn) => {
@@ -111,7 +129,7 @@ export function hostRoom({ maxPlayers = 6 } = {}) {
 // Rejoint une partie existante.
 export function joinRoom(code) {
   return new Promise((resolve, reject) => {
-    const peer = new Peer({ debug: 0 });
+    const peer = new Peer(PEER_OPTIONS);
     const fail = (err) => {
       clearTimeout(timer);
       peer.destroy();
