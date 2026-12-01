@@ -13,7 +13,7 @@
 | 7a | ↳ Physique, bottes à réaction, double joystick, caméra, carte (solo) | ✅ |
 | 7b | ↳ Armes, chargeurs et recharge, grenades, trousses de soin, réapparition, caisses destructibles, bots (Entraînement) | ✅ |
 | 7c | ↳ Multijoueur 2 à 6 (l'hôte simule, interpolation), deathmatch | ✅ |
-| 8 | Refonte graphique : une DA propre à chaque jeu | 🚧 |
+| 8 | Refonte graphique : une DA propre à chaque jeu | ✅ |
 | 8a | ↳ Hub épuré (angles droits, police Archivo), stickman sans visage à grosse tête | ✅ |
 | 8b | ↳ Mr. Squeeze : sombre, néons qui soulignent les formes, quasi sans texture | ✅ |
 | 8c | ↳ Mr. Ouch : décor et projectiles semi-réalistes, flèches d'alerte en dégradé | ✅ |
