@@ -161,7 +161,7 @@ export function openLobby(root, { game, code }, onQuit) {
       if (c) join(c);
       else field.classList.add('bad');
     };
-    field.onkeydown = (e) => e.key === 'Enter' && go();
+    field.onkeydown = (e) => { if (e.key === 'Enter') go(); }; // pas de "return false" : ça bloquerait la frappe
     setActions([['Rejoindre', go, true], ['Retour', onQuit]]);
     field.focus();
   }
