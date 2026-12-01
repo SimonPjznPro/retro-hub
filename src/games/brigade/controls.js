@@ -1,4 +1,5 @@
 import { createSticks, drawStick, STICK_R } from '../../core/joystick.js';
+import { isTouch } from '../../core/screen.js';
 import { shoulder } from './combat.js';
 import { W, H, ZOOM, drawButton } from './draw.js';
 
@@ -26,6 +27,8 @@ export function createControls(core) {
   const keys = new Set();
   const pressed = new Map(); // pointerId -> bouton tenu
   let mouse = null, mouseFire = false, aim = 0;
+  let touch = isTouch(); // commandes tactiles affichées (passe à vrai au premier doigt posé)
+  stage.style.cursor = 'crosshair';
 
   addEventListener('keydown', (e) => {
     if (Object.values(KEYS).flat().includes(e.code)) (keys.add(e.code), e.preventDefault());
@@ -34,7 +37,8 @@ export function createControls(core) {
   stage.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
   stage.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && (mouse = core.toLocal(e.clientX, e.clientY)), { signal });
   stage.addEventListener('pointerdown', (e) => {
-    const b = buttonAt(core.toLocal(e.clientX, e.clientY));
+    if (e.pointerType !== 'mouse') touch = true;
+    const b = e.pointerType !== 'mouse' && buttonAt(core.toLocal(e.clientX, e.clientY));
     if (b) pressed.set(e.pointerId, b);
     else if (e.pointerType === 'mouse') e.button === 2 ? pressed.set(e.pointerId, 'grenade') : (mouseFire = true);
   }, { signal });
@@ -72,6 +76,19 @@ export function createControls(core) {
       return sticks.right.active && Math.hypot(sticks.right.x, sticks.right.y) >= FIRE_AT;
     },
     draw(ctx, me) {
+      if (!touch) {
+        // PC : rappel des touches à la place des sticks
+        ctx.save();
+        ctx.fillStyle = 'rgba(247,243,232,.8)';
+        ctx.fillRect(0, H - 24, W, 24);
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = '#16161d';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ZQSD / flèches : bouger · Espace : bottes · Souris : viser · Clic : tirer · Clic droit ou G : grenade · R : recharger', W / 2, H - 10);
+        ctx.restore();
+        return;
+      }
       drawStick(ctx, sticks.left, STICK_R + 30, H - STICK_R - 24, 'Bouger · haut = bottes');
       drawStick(ctx, sticks.right, W - STICK_R - 30, H - STICK_R - 24, 'Viser · loin = tirer', FIRE_AT);
       drawButton(ctx, BUTTONS.grenade, 'grenade', me?.grenades ?? 0, held('grenade'));

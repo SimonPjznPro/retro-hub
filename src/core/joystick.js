@@ -1,4 +1,4 @@
-// Joysticks virtuels flottants (multi-touch) : un doigt posé sur la moitié gauche de l'écran
+// Joysticks virtuels flottants (multi-touch, doigts uniquement) : un doigt posé sur la moitié gauche de l'écran
 // fait apparaître le stick gauche sous ce doigt, idem à droite. Chaque stick suit son propre
 // doigt, indépendamment de l'autre.
 //
@@ -12,6 +12,7 @@ export function createSticks(el, signal, toLocal, width, exclude = () => false) 
   const opt = { signal };
 
   el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return; // à la souris, on vise et on tire (pas de stick)
     const p = toLocal(e.clientX, e.clientY);
     if (exclude(p)) return;
     const s = p.x < width / 2 ? sticks.left : sticks.right;

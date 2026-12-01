@@ -18,7 +18,10 @@ export function fitCanvas(canvas, size, signal, onResize) {
   return ctx;
 }
 
+// Écran tactile (téléphone, tablette) : sur PC on ne demande jamais de tourner l'écran.
+export const isTouch = () => matchMedia('(pointer: coarse)').matches;
+
 export function orientationOk(wanted) {
-  if (wanted === 'any') return true;
+  if (wanted === 'any' || !isTouch()) return true;
   return matchMedia('(orientation: portrait)').matches === (wanted === 'portrait');
 }
