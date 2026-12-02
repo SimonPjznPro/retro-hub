@@ -16,15 +16,20 @@ import naaan from './games/naaan/index.js';
 import brigade, { multi as brigadeMulti } from './games/brigade/index.js';
 import labo from './games/labo/index.js';
 import reseau from './games/reseau/index.js';
-import salon from './party/index.js';
+import { games as party, loc } from './party/registry.js';
 
 // Tous les jeux jouables (routes #/jeu/<id>), y compris les bacs à sable de test.
 export const games = [coince, ouille, naaan, brigade, brigadeMulti, labo, reseau];
 
 // Cartes du hub : une carte par jeu, ses modes dans son menu (#/menu/<id du 1er mode>).
-// Une entrée avec href (le salon de jeux de société) ouvre directement ce lien.
+// Les jeux de société du salon (party/games) ont aussi chacun leur carte : { party: id du jeu }.
+// Doodle Brigade, jeu « en direct » du salon, garde la sienne (son mode En ligne y renvoie).
 // Les jeux de test n'apparaissent qu'en développement (toujours joignables par #/jeu/labo).
 export const hub = [
-  [coince], [ouille], [naaan], [brigade, brigadeMulti], [salon],
+  [coince], [ouille], [naaan], [brigade, brigadeMulti],
+  ...Object.values(party).filter((g) => !g.live).map(({ meta }) => [{
+    id: `pz-${meta.id}`, title: loc(meta.name), mode: 'multi', party: meta.id, icon: meta.icon,
+    players: meta.minPlayers === meta.maxPlayers ? `${meta.minPlayers} joueurs` : `${meta.minPlayers} à ${meta.maxPlayers} joueurs`,
+  }]),
   ...(import.meta.env.DEV ? [[labo], [reseau]] : []),
 ];

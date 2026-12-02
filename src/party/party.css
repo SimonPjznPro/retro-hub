@@ -1,34 +1,58 @@
-/* Salon de jeux de société (repris de PartyZone), aux couleurs du hub : angles droits, Archivo. */
-.party { --hole: #2f3550; --muted: #9a9aa8; max-width: 980px; margin: 0 auto; padding: 16px; }
-.party.playing { max-width: 1280px; }
+/* Salon (panneau latéral) et table de jeu, aux couleurs du hub : angles droits, Archivo. */
+.party { --hole: #2f3550; --muted: #9a9aa8; }
 .party a { color: var(--accent); }
-.party-head { display: flex; align-items: center; gap: 16px; }
-.party-head h1 { color: var(--accent); font-size: 1.6rem; font-weight: 900; text-transform: uppercase; }
-.party section { background: var(--card); padding: 16px; margin-bottom: 16px; }
-.party h2 { font-weight: 900; text-transform: uppercase; font-size: 1.1rem; margin-bottom: 8px; }
-.party input, .party select, .party button {
+.party h2 { font-weight: 900; text-transform: uppercase; font-size: 1.1rem; }
+.party h3 { font-size: .85rem; text-transform: uppercase; opacity: .7; margin-top: 8px; }
+.party input, .party select, .party button, .party a.primary {
   font: inherit; padding: 10px 14px; border: 1px solid #8884; background: var(--bg); color: var(--fg);
 }
 .party input { user-select: text; -webkit-user-select: text; }
 .party button { cursor: pointer; font-weight: 700; }
-.party button.primary { background: var(--accent); color: var(--bg); border: none; }
+.party .primary { background: var(--accent); color: var(--bg); border: none; font-weight: 700; text-decoration: none; text-align: center; }
 .party button:disabled { cursor: default; opacity: .6; }
 .party .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
-.party-home { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+.party .note { color: var(--muted); font-size: .9rem; word-break: break-word; }
 .party-code { width: 8ch; text-transform: uppercase; letter-spacing: .2em; font-weight: 900; text-align: center; }
-.party-error { color: var(--accent2); min-height: 1.4em; margin: 8px 0; }
-.party-wait { margin: 16px 0; }
-.party-invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.party .code { font-size: 2.4rem; letter-spacing: .25em; font-weight: 900; color: var(--accent); }
-.party-qr svg { display: block; width: 110px; height: 110px; background: #fff; }
-.party .note { color: var(--muted); font-size: .9rem; word-break: break-all; }
+.party-error { color: var(--accent2); }
+.party-error:empty { display: none; }
 .party .kick { padding: 0 6px; margin-left: 4px; font-size: .8rem; }
-.party .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+
+/* Panneau du salon : glisse depuis la droite ; ancré (le hub se pousse) sur grand écran */
+.salon-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: min(360px, 92vw);
+  display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px 24px; background: var(--card); box-shadow: -8px 0 24px #0008;
+  transform: translateX(105%); transition: transform .2s;
+}
+.salon-open .salon-panel { transform: none; }
+.salon-panel header { display: flex; justify-content: space-between; align-items: center; }
+.salon-panel header h2 { color: var(--accent); font-size: 1.4rem; }
+.salon-panel .sp-close { padding: 4px 10px; }
+.sp-home, .sp-room { display: flex; flex-direction: column; gap: 10px; }
+.sp-home label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.sp-players { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sp-game:empty { display: none; }
+.sp-game { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #8884; padding-top: 10px; }
+.party-invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.party .code { font-size: 2.2rem; letter-spacing: .2em; font-weight: 900; color: var(--accent); }
+.party-qr svg { display: block; width: 110px; height: 110px; background: #fff; }
+.salon-tab {
+  position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 19;
+  padding: 10px 16px; border: 0; background: var(--accent2); color: var(--bg); font: inherit; font-weight: 800; cursor: pointer;
+  box-shadow: 0 4px 12px #0008;
+}
+.salon-tab.on { background: var(--accent); }
+.salon-open .salon-tab, body.playing .salon-tab, body.playing .salon-panel { display: none; }
+@media (min-width: 1000px) {
+  .salon-open #app { margin-right: 360px; }
+  .salon-panel { box-shadow: none; border-left: 1px solid #8884; }
+}
+
+/* Table de jeu */
+.table-view { max-width: 1280px; margin: 0 auto; padding: 16px; }
+.party-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.party-head h1 { color: var(--accent); font-size: 1.5rem; font-weight: 900; text-transform: uppercase; }
 .party .game { border: 1px solid #8884; padding: 12px; }
-.party .game h3 { margin: 0 0 4px; font-weight: 800; }
-.party .game p { margin: 4px 0 8px; color: var(--muted); font-size: .9rem; }
-.party .icon { height: 90px; display: flex; justify-content: center; margin-bottom: 8px; }
-.party .icon svg { height: 100%; }
 
 /* Plateaux dessinés par les jeux (classes utilisées par games/*.js) */
 .party .grid { display: grid; gap: 6px; justify-content: center; margin: 16px 0; }
@@ -40,8 +64,8 @@
 .party .space { border: 1px solid #8884; min-height: 56px; padding: 2px; text-align: center; }
 .party .tok { display: inline-block; border: 3px solid; border-radius: 50%; font-size: 1.1rem; line-height: 1.4; margin: 1px; }
 
-.party dialog { max-width: 560px; width: calc(100% - 32px); border: none; background: var(--card); color: var(--fg); padding: 16px; }
-.party dialog::backdrop { background: #0008; }
+.party dialog, dialog.party { max-width: 560px; width: calc(100% - 32px); border: none; background: var(--card); color: var(--fg); padding: 16px; }
+dialog.party::backdrop { background: #0008; }
 .party .rules-body p, .party .rules-body ul { margin: 8px 0; }
 .party [hidden] { display: none !important; }
 

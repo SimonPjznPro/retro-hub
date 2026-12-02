@@ -128,8 +128,8 @@ export function runGame(game, onQuit, room = null) {
       teardown();
       session.abort();
       screen.orientation?.unlock?.();
-      document.body.classList.remove('playing');
       root.remove();
+      if (!document.querySelector('.game-shell')) document.body.classList.remove('playing'); // un autre jeu (salon) peut tourner encore
     },
   };
 }

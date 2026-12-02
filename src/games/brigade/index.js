@@ -211,7 +211,7 @@ function makeGame(mode) {
     title: 'Doodle Brigade',
     mode,
     modeLabel: mode === 'multi' ? 'En ligne · 2 à 6 joueurs (salon)' : 'Entraînement contre 3 bots',
-    href: mode === 'multi' ? '#/salon' : undefined, // le menu du jeu envoie au salon
+    party: mode === 'multi' ? 'brigade' : undefined, // le mode En ligne se lance dans le salon (party/games/brigade.js)
     orientation: 'landscape',
     size: { w: W, h: H },
     bg: C.paper,
