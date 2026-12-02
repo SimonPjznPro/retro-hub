@@ -16,13 +16,15 @@ import naaan from './games/naaan/index.js';
 import brigade, { multi as brigadeMulti } from './games/brigade/index.js';
 import labo from './games/labo/index.js';
 import reseau from './games/reseau/index.js';
+import salon from './party/index.js';
 
 // Tous les jeux jouables (routes #/jeu/<id>), y compris les bacs à sable de test.
 export const games = [coince, ouille, naaan, brigade, brigadeMulti, labo, reseau];
 
 // Cartes du hub : une carte par jeu, ses modes dans son menu (#/menu/<id du 1er mode>).
+// Une entrée avec href (le salon de jeux de société) ouvre directement ce lien.
 // Les jeux de test n'apparaissent qu'en développement (toujours joignables par #/jeu/labo).
 export const hub = [
-  [coince], [ouille], [naaan], [brigade, brigadeMulti],
+  [coince], [ouille], [naaan], [brigade, brigadeMulti], [salon],
   ...(import.meta.env.DEV ? [[labo], [reseau]] : []),
 ];

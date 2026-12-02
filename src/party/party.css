@@ -1,0 +1,86 @@
+/* Salon de jeux de société (repris de PartyZone), aux couleurs du hub : angles droits, Archivo. */
+.party { --hole: #2f3550; --muted: #9a9aa8; max-width: 980px; margin: 0 auto; padding: 16px; }
+.party.playing { max-width: 1280px; }
+.party a { color: var(--accent); }
+.party-head { display: flex; align-items: center; gap: 16px; }
+.party-head h1 { color: var(--accent); font-size: 1.6rem; font-weight: 900; text-transform: uppercase; }
+.party section { background: var(--card); padding: 16px; margin-bottom: 16px; }
+.party h2 { font-weight: 900; text-transform: uppercase; font-size: 1.1rem; margin-bottom: 8px; }
+.party input, .party select, .party button {
+  font: inherit; padding: 10px 14px; border: 1px solid #8884; background: var(--bg); color: var(--fg);
+}
+.party input { user-select: text; -webkit-user-select: text; }
+.party button { cursor: pointer; font-weight: 700; }
+.party button.primary { background: var(--accent); color: var(--bg); border: none; }
+.party button:disabled { cursor: default; opacity: .6; }
+.party .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.party-home { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+.party-code { width: 8ch; text-transform: uppercase; letter-spacing: .2em; font-weight: 900; text-align: center; }
+.party-error { color: var(--accent2); min-height: 1.4em; margin: 8px 0; }
+.party-wait { margin: 16px 0; }
+.party-invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.party .code { font-size: 2.4rem; letter-spacing: .25em; font-weight: 900; color: var(--accent); }
+.party-qr svg { display: block; width: 110px; height: 110px; background: #fff; }
+.party .note { color: var(--muted); font-size: .9rem; word-break: break-all; }
+.party .kick { padding: 0 6px; margin-left: 4px; font-size: .8rem; }
+.party .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.party .pz-game { border: 1px solid #8884; padding: 12px; }
+.party .pz-game h3 { margin: 0 0 4px; font-weight: 800; }
+.party .pz-game p { margin: 4px 0 8px; color: var(--muted); font-size: .9rem; }
+.party .icon { height: 90px; display: flex; justify-content: center; margin-bottom: 8px; }
+.party .icon svg { height: 100%; }
+
+/* Plateaux dessinés par les jeux (classes utilisées par games/*.js) */
+.party .grid { display: grid; gap: 6px; justify-content: center; margin: 16px 0; }
+.party .cell { aspect-ratio: 1; font-size: 1.8rem; font-weight: 700; padding: 0; }
+.party .cell.round { border-radius: 50%; border: none; }
+.party .cell:disabled { opacity: 1; }
+.party .dice { font-size: 2.4rem; letter-spacing: .1em; }
+.party .track { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; margin: 12px 0; }
+.party .space { border: 1px solid #8884; min-height: 56px; padding: 2px; text-align: center; }
+.party .tok { display: inline-block; border: 3px solid; border-radius: 50%; font-size: 1.1rem; line-height: 1.4; margin: 1px; }
+
+.party dialog { max-width: 560px; width: calc(100% - 32px); border: none; background: var(--card); color: var(--fg); padding: 16px; }
+.party dialog::backdrop { background: #0008; }
+.party .rules-body p, .party .rules-body ul { margin: 8px 0; }
+.party [hidden] { display: none !important; }
+
+/* Table ronde : les joueurs assis autour, toi en bas. */
+.party .table { position: relative; height: 200px; max-width: 640px; margin: 4px auto 20px; }
+.party .felt {
+  position: absolute; inset: 30px 12%; border-radius: 50%; background: radial-gradient(#388e3c, #1b5e20);
+  box-shadow: inset 0 0 0 7px #6d4c41, 0 6px 14px #0005;
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; padding: 8px 14%;
+  color: #fff; font-weight: 700; text-align: center;
+}
+.party .felt > .pop { animation: pz-pop .45s ease-out; }
+.party .seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; font-size: .8rem; line-height: 1.2; text-align: center; }
+.party .seat .av {
+  width: 40px; height: 40px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center;
+  font-weight: 700; font-size: 1.1rem; border: 3px solid var(--card); box-shadow: 0 2px 6px #0005;
+}
+.party .seat b { max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--card); padding: 0 4px; }
+.party .seat small { color: var(--muted); background: var(--card); padding: 0 4px; }
+.party .seat.on .av { box-shadow: 0 0 0 4px var(--accent); animation: pz-seat 1.2s ease-in-out infinite; }
+.party .seat.off { opacity: .45; }
+.party .seat.acted .av { animation: pz-acted .6s ease-out; }
+@keyframes pz-seat { 50% { transform: scale(1.13); } }
+@keyframes pz-acted { 30% { transform: translateY(-10px) scale(1.15); } }
+@keyframes pz-pop { 0% { transform: scale(.4) translateY(-30px); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
+
+/* Historique : colonne à gauche pendant les parties. */
+.party .playgrid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.party .playgrid.closed { grid-template-columns: 44px minmax(0, 1fr); }
+.party .playmain { min-width: 0; }
+.party .history { position: sticky; top: 8px; border: 1px solid #8884; padding: 8px; }
+.party .hist-toggle { width: 100%; text-align: left; padding: 6px 8px; }
+.party .playgrid.closed .hist-toggle { writing-mode: vertical-rl; padding: 10px 4px; }
+.party .playgrid.closed .hist-toggle span, .party .playgrid.closed .hist-list { display: none; }
+.party .hist-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 70vh; overflow: auto; font-size: .84rem; }
+.party .hist-list li { padding: 4px 2px; border-bottom: 1px solid #8882; }
+.party .hist-list li.new { animation: pz-pop .4s ease-out; }
+@media (max-width: 900px) {
+  .party .playgrid, .party .playgrid.closed { grid-template-columns: 1fr; }
+  .party .history { order: 2; position: static; }
+  .party .playgrid.closed .hist-toggle { writing-mode: initial; }
+}

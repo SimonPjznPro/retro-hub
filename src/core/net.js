@@ -96,10 +96,12 @@ function makeRoom(peer, { code, isHost, hostId }) {
 }
 
 // Crée une partie. Réessaie avec un autre code si celui tiré au sort est déjà pris.
-export function hostRoom({ maxPlayers = 6 } = {}) {
+// fixed : reprendre ce code (hôte qui recharge sa page) ; le serveur peut mettre quelques
+// secondes à libérer l'ancien identifiant, on réessaie donc le même code un moment.
+export function hostRoom({ maxPlayers = 6, code: fixed } = {}) {
   return new Promise((resolve, reject) => {
     const attempt = (n) => {
-      const code = randomCode();
+      const code = fixed ?? randomCode();
       const peer = new Peer(PREFIX + code, PEER_OPTIONS);
       peer.on('open', (id) => {
         const { room, attach } = makeRoom(peer, { code, isHost: true, hostId: id });
@@ -116,9 +118,9 @@ export function hostRoom({ maxPlayers = 6 } = {}) {
         resolve(room);
       });
       peer.on('error', (err) => {
-        if (err.type === 'unavailable-id' && n < 3) {
+        if (err.type === 'unavailable-id' && n < (fixed ? 8 : 3)) {
           peer.destroy();
-          attempt(n + 1);
+          setTimeout(() => attempt(n + 1), fixed ? 2000 : 0);
         } else reject(explain(err));
       });
     };

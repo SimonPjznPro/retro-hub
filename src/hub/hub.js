@@ -53,7 +53,7 @@ export function renderHub(root) {
     const g = modes[0];
     const a = document.createElement('a');
     a.className = 'hub-card';
-    a.href = `#/menu/${g.id}`;
+    a.href = g.href ?? `#/menu/${g.id}`;
     a.innerHTML = `<canvas class="hub-thumb" width="256" height="256"></canvas>
       <span class="hub-title"></span>
       <span class="hub-meta"><span class="hub-badges"></span><span class="hub-best"></span></span>`;

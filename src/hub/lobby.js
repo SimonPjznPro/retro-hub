@@ -145,7 +145,8 @@ export function openLobby(root, { game, code }, onQuit) {
       } else if (data?.t === 'start') {
         const g = games.find((x) => x.id === data.game);
         if (g) start(g);
-      } else if (data?.t === 'full') room.close('La partie est complète.');
+      } else if (data?.t === 'salon') location.hash = `#/salon/${c}`; // code d'un salon de jeux de société
+      else if (data?.t === 'full') room.close('La partie est complète.');
     });
     room.send({ t: 'hello', name });
     setBody(`<p>Connecté à la partie <b>${c}</b> !</p><p class="lobby-hint">En attente que l'hôte lance la partie…</p>`);
