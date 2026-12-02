@@ -28,7 +28,10 @@ let session = load('party', null); // { code, playerId, host?, room? (sauvegarde
 const remember = (s) => save('party', (session = s && { ...s, at: Date.now() }));
 export const myName = () => load('name', '') || 'Joueur';
 
-const setError = (key, params) => ((salon.error = key ? t(key, params) : ''), notify());
+function setError(key, params) {
+  const msg = key ? t(key, params) : '';
+  if (msg !== salon.error) (salon.error = msg), notify(); // pas de rafraîchissement pour rien
+}
 const setBusy = (text) => ((salon.busy = text ?? ''), notify());
 
 // ----- Hôte : le salon tourne ici -----
