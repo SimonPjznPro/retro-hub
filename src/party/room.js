@@ -8,13 +8,14 @@ const fail = (key, params) => {
   throw Object.assign(new Error(key), { params });
 };
 
-// newId : fabrique d'identifiants secrets (un par joueur, gardé par son navigateur pour revenir).
+// newId : fabrique d'identifiants. Chaque joueur a un id secret (gardé par son navigateur pour
+// revenir dans le salon) et un id public, pub (montré aux autres, utilisé par les jeux en direct).
 export function createRoom(code, newId = () => crypto.randomUUID()) {
   return { code, players: [], gameId: null, state: null, version: 0, history: [], newId };
 }
 
 export function addPlayer(room, name, bot = false) {
-  const p = { id: room.newId(), name: String(name || 'Joueur').slice(0, 20), bot, online: !bot };
+  const p = { id: room.newId(), pub: room.newId().slice(0, 8), name: String(name || 'Joueur').slice(0, 20), bot, online: !bot };
   room.players.push(p);
   return p;
 }
@@ -28,7 +29,7 @@ export function publicRoom(room, games, playerId) {
     isHost: idx === 0,
     me: idx,
     version: room.version,
-    players: room.players.map((p) => ({ name: p.name, online: p.online, bot: p.bot })),
+    players: room.players.map((p) => ({ pub: p.pub, name: p.name, online: p.online, bot: p.bot })),
     gameId: room.gameId,
     state: room.state && (g.view ? g.view(room.state, idx) : room.state),
     history: room.history,

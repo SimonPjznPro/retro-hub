@@ -14,7 +14,8 @@ import { openEditor } from './editor.js';
 
 // Doodle Brigade : shooter 2D avec bottes à réaction. Deux entrées dans le hub :
 //  - Entraînement (solo) contre 3 bots ;
-//  - Multi (2 à 6 joueurs) : l'hôte fait tourner la simulation, les clients envoient leurs
+//  - Multi (2 à 6 joueurs, fantômes compris), lancé depuis le salon de jeux de société
+//    (party/games/brigade.js) : l'hôte fait tourner la simulation, les clients envoient leurs
 //    commandes et affichent les instantanés reçus (voir netsync.js).
 // Le premier à KILLS_TO_WIN éliminations gagne la manche.
 const KILLS_TO_WIN = 10;
@@ -104,22 +105,36 @@ function createHost(core) {
   const me = addPlayer(world, myId, 0);
   me.look = myLook();
   const botNames = new Map(), brains = new Map(), remote = new Map();
-  const nameOf = (id) => (room ? (room.names?.get(id) ?? '…') : botNames.get(id));
+  const nameOf = (id) => botNames.get(id) ?? room?.names?.get(id) ?? '…';
+  const addBot = (id, name, i) => {
+    addPlayer(world, id, i).look = randomLook();
+    botNames.set(id, name);
+    brains.set(id, newBrain());
+  };
 
-  if (!room) {
-    BOTS.forEach(([id, name], i) => {
-      addPlayer(world, id, i + 1).look = randomLook();
-      botNames.set(id, name);
-      brains.set(id, newBrain());
-    });
-  } else {
-    for (const id of room.peers()) addPlayer(world, id);
-    room.on('join', (id) => {
-      if (!world.players.has(id)) addPlayer(world, id);
+  // Solo : 3 bots. En ligne : les fantômes du salon (room.bots) sont joués par les mêmes bots.
+  if (!room) BOTS.forEach(([id, name], i) => addBot(id, name, i + 1));
+  else {
+    (room.bots ?? []).forEach(([id, name], i) => addBot(id, name, i + 1));
+    // Un joueur qui part garde son soldat de côté (éliminations comprises) pour son retour.
+    const away = new Map();
+    const join = (id) => {
+      if (!world.players.has(id)) away.has(id) ? world.players.set(id, away.get(id)) : addPlayer(world, id);
       room.send({ t: 'map', gone: world.gone }, id);
+    };
+    const leave = (id) => {
+      if (world.players.has(id)) away.set(id, world.players.get(id));
+      world.players.delete(id);
+      remote.delete(id);
+    };
+    for (const id of room.peers()) join(id);
+    room.on('join', join, signal);
+    room.on('leave', leave, signal);
+    room.on('message', ({ from, data }) => {
+      if (data?.t === 'in' && world.players.has(from)) remote.set(from, cleanInput(data.i));
+      else if (data?.t === 'hi') world.players.has(from) || join(from); // client qui (re)lance le jeu
+      else if (data?.t === 'bye') leave(from); // client revenu au salon
     }, signal);
-    room.on('leave', (id) => (world.players.delete(id), remote.delete(id)), signal);
-    room.on('message', ({ from, data }) => data?.t === 'in' && remote.set(from, cleanInput(data.i)), signal);
   }
 
   const scene = createScene(core, world, () => me, nameOf);
@@ -151,7 +166,7 @@ function createClient(core) {
   const { room, signal } = core;
   const view = createWorld(buildMap()); // même forme qu'un monde, rempli par les instantanés
   const snaps = [];
-  let winner = null, sendT = 0;
+  let winner = null, sendT = 0, hiT = 0;
   const look = myLook();
   const nameOf = (id) => room.names?.get(id) ?? '…';
   const getMe = () => view.players.get(room.id);
@@ -171,6 +186,11 @@ function createClient(core) {
   function update(dt) {
     if (scene.phase === 'over') return;
     const input = scene.controls.read(getMe(), scene.cam);
+    // Pas encore dans la partie : on se signale à l'hôte (une fois par seconde)
+    if (!getMe() && (hiT -= dt) <= 0) {
+      room.send({ t: 'hi' });
+      hiT = 1;
+    }
     if ((sendT -= dt) <= 0) {
       room.send({ t: 'in', i: { ...input, l: look } });
       sendT = INPUT_EVERY;
@@ -179,7 +199,10 @@ function createClient(core) {
     scene.update(dt, winner);
   }
 
-  return { start: () => core.loop.start(update, () => scene.render(!getMe())) };
+  return {
+    start: () => core.loop.start(update, () => scene.render(!getMe())),
+    destroy: () => room.send({ t: 'bye' }),
+  };
 }
 
 function makeGame(mode) {
@@ -187,7 +210,8 @@ function makeGame(mode) {
     id: mode === 'multi' ? 'brigade-multi' : 'brigade',
     title: 'Doodle Brigade',
     mode,
-    modeLabel: mode === 'multi' ? 'En ligne · 2 à 6 joueurs' : 'Entraînement contre 3 bots',
+    modeLabel: mode === 'multi' ? 'En ligne · 2 à 6 joueurs (salon)' : 'Entraînement contre 3 bots',
+    href: mode === 'multi' ? '#/salon' : undefined, // le menu du jeu envoie au salon
     orientation: 'landscape',
     size: { w: W, h: H },
     bg: C.paper,

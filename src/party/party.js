@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator';
 import { hostRoom, joinRoom } from '../core/net.js';
 import { cleanCode } from '../core/netutil.js';
 import { load, save } from '../core/store.js';
+import { runGame } from '../core/index.js';
 import { createRoom, addPlayer, publicRoom, act, botTurn, playBot, MAX_PLAYERS } from './room.js';
 
 // Salon de jeux de société (repris de PartyZone). Pas de serveur : le navigateur de l'hôte
@@ -10,6 +11,7 @@ import { createRoom, addPlayer, publicRoom, act, botTurn, playBot, MAX_PLAYERS }
 //   client -> hôte : { t: 'pz', a: action, b: corps }   (a = 'hello' pour entrer / revenir)
 //   hôte -> client : { t: 'pz-room', room } | { t: 'pz-me', playerId } | { t: 'pz-err', error, params } | { t: 'pz-kicked' }
 //   hôte -> tout arrivant : { t: 'salon' } (le formulaire « Rejoindre » générique redirige ici)
+//   autres messages : ceux d'un jeu en direct (live, ex. Doodle Brigade), relayés à ce jeu
 // Recharger la page garde sa place : chaque joueur garde son identifiant secret (localStorage),
 // et l'hôte sauvegarde tout le salon pour le reprendre sous le même code.
 const games = Object.fromEntries(Object.values(import.meta.glob('./games/*.js', { eager: true })).map((g) => [g.meta.id, g]));
@@ -25,6 +27,7 @@ const STRINGS = {
   noBotSupport: 'Ce jeu ne gère pas encore les fantômes',
   connecting: 'Connexion au salon {code}…', creating: 'Création du salon…', reconnecting: "Connexion à l'hôte perdue, nouvelle tentative…",
   kicked: "L'hôte t'a retiré du salon.", badCode: 'Code invalide (4 caractères)',
+  liveOn: 'Partie en cours', liveBack: 'Revenir dans la partie',
   notFound: 'Introuvable', unknownPlayer: 'Joueur inconnu', alreadyStarted: 'Partie déjà commencée', roomFull: 'Salon plein',
   hostOnly: "Seul l'hôte peut faire ça", unknownGame: 'Jeu inconnu', playerCount: 'Ce jeu se joue de {min} à {max} joueurs',
   noGame: 'Aucune partie en cours', gameOver: 'Partie terminée', notYourTurn: "Ce n'est pas ton tour",
@@ -42,6 +45,8 @@ export function openParty(root, code, onQuit) {
   let net = null, room = null, closed = false, botTimer = 0, retry = 0;
   let host = null; // côté hôte : { state (room.js), me, peers: Map peerId -> playerId }
   let session = load('party', null); // { code, playerId, host? , room? (sauvegarde de l'hôte) }
+  // Jeu en direct lancé depuis le salon : instance runGame, et relais des messages réseau vers lui
+  let live = null, liveEmit = null, liveLeft = false;
 
   root.innerHTML = `
     <div class="party">
@@ -103,6 +108,8 @@ export function openParty(root, code, onQuit) {
     if (p != null) botTimer = setTimeout(() => playBot(st, games, p) && publish(), BOT_DELAY);
   }
 
+  const pubOf = (pid) => host.state.players.find((p) => p.id === pid)?.pub;
+
   function setOnline(pid, on) {
     const p = host.state.players.find((q) => q.id === pid);
     if (p) p.online = on;
@@ -145,11 +152,18 @@ export function openParty(root, code, onQuit) {
     net.on('leave', (peerId) => {
       const pid = host.peers.get(peerId);
       host.peers.delete(peerId);
-      if (pid) setOnline(pid, false), publish();
+      if (!pid) return;
+      liveEmit?.('leave', pubOf(pid));
+      setOnline(pid, false);
+      publish();
     });
     net.on('message', ({ from, data }) => {
       if (data?.t === 'hello') return net.send({ t: 'salon' }, from); // venu du formulaire « Rejoindre » générique
-      if (data?.t !== 'pz' || typeof data.a !== 'string') return;
+      if (data?.t !== 'pz') {
+        const pid = host.peers.get(from);
+        return pid && liveEmit?.('message', { from: pubOf(pid), data });
+      }
+      if (typeof data.a !== 'string') return;
       const b = data.b && typeof data.b === 'object' ? data.b : {};
       if (data.a === 'hello') {
         // Retour d'un joueur connu (page rechargée), sinon nouvel arrivant
@@ -202,10 +216,12 @@ export function openParty(root, code, onQuit) {
         remember(null);
         alert(t('kicked'));
         onQuit();
-      }
+      } else liveEmit?.('message', { from: room?.players[0]?.pub, data });
     });
     net.on('close', () => {
       if (closed) return;
+      stopLive(); // relancé quand l'hôte renverra le salon
+
       retry++;
       startClient(c);
     });
@@ -218,6 +234,40 @@ export function openParty(root, code, onQuit) {
     showError();
     if (host) hostAct(host.me, a, b);
     else net?.send({ t: 'pz', a, b });
+  }
+
+  // ----- Jeu en direct (Doodle Brigade) : plein écran chez chacun, le jeu gère lui-même le réseau -----
+  // Il reçoit une « room » comme celle de core/net.js, mais dont les ids sont les ids publics du salon :
+  // un joueur qui recharge sa page garde donc le même id dans le jeu.
+  function startLive() {
+    if (live || liveLeft) return;
+    const bus = new EventTarget();
+    liveEmit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
+    const liveRoom = {
+      id: room.players[room.me]?.pub,
+      isHost: !!host,
+      hostId: room.players[0].pub,
+      names: new Map(room.players.map((p) => [p.pub, p.name])),
+      bots: host ? room.players.filter((p) => p.bot).map((p) => [p.pub, p.name]) : [],
+      peers: () => [], // les clients se signalent eux-mêmes en lançant le jeu
+      send(data, to) {
+        if (!host) return net.send(data);
+        for (const [peer, pid] of host.peers) if (!to || pubOf(pid) === to) net.send(data, peer);
+      },
+      on: (type, fn, signal) => bus.addEventListener(type, (e) => fn(e.detail), { signal }),
+      close() {},
+    };
+    // « Menu » : l'hôte ramène tout le monde au salon ; un invité y revient seul (et peut repartir).
+    live = runGame(games[room.gameId].live, () => {
+      if (host) return request('lobby');
+      liveLeft = true;
+      stopLive();
+      draw();
+    }, liveRoom);
+  }
+  function stopLive() {
+    live?.quit();
+    live = liveEmit = null;
   }
 
   // ----- Affichage (repris de PartyZone) -----
@@ -272,8 +322,19 @@ export function openParty(root, code, onQuit) {
     })));
     lib.querySelectorAll('[data-rules]').forEach((b) => (b.onclick = () => showRules(games[b.dataset.rules].meta)));
 
+    if (!room.state?.live) (stopLive(), (liveLeft = false));
+    $('.history').hidden = $('.table').hidden = !!room.state?.live;
     if (!room.state) return;
     const game = games[room.gameId], meta = game.meta;
+    if (room.state.live) {
+      $('.game-name').textContent = loc(meta.name);
+      $('.status').textContent = t('liveOn');
+      $('.back-lobby').hidden = !room.isHost;
+      $('.show-rules').onclick = () => showRules(meta);
+      $('.board').innerHTML = `<button class="primary live-back">${t('liveBack')}</button>`;
+      $('.live-back').onclick = () => ((liveLeft = false), startLive());
+      return startLive();
+    }
     const gt = (key, params) => (game.strings?.fr?.[key] != null ? fill(game.strings.fr[key], params) : t(key, params));
     const name = (i) => esc(room.players[i]?.name ?? '?');
     $('.game-name').textContent = loc(meta.name);
@@ -362,6 +423,7 @@ export function openParty(root, code, onQuit) {
     quit() {
       closed = true;
       clearTimeout(botTimer);
+      stopLive();
       net?.close();
     },
   };

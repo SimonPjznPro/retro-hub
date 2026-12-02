@@ -101,7 +101,7 @@ export function renderMenu(root, modes) {
   for (const m of modes) {
     const a = document.createElement('a');
     a.className = 'menu-mode';
-    a.href = `#/jeu/${m.id}`;
+    a.href = m.href ?? `#/jeu/${m.id}`;
     a.innerHTML = '<span class="menu-label"></span><span class="menu-best"></span>';
     a.querySelector('.menu-label').textContent = m.modeLabel ?? 'Jouer';
     a.prepend(badge(m.mode));
