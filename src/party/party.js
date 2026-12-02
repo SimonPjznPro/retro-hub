@@ -308,7 +308,7 @@ export function openParty(root, code, onQuit) {
     $('.party').classList.toggle('playing', !!room.state);
     $('.party-waithost').hidden = room.isHost;
     const lib = $('.games');
-    lib.innerHTML = metas.map((g) => `<div class="pz-game">
+    lib.innerHTML = metas.map((g) => `<div class="game">
         <div class="icon" aria-hidden="true">${g.icon ?? ''}</div>
         <h3>${esc(loc(g.name))}</h3>
         <p>${esc(loc(g.summary))}<br>${t('nPlayers', { n: g.minPlayers === g.maxPlayers ? g.minPlayers : g.minPlayers + '–' + g.maxPlayers })}</p>

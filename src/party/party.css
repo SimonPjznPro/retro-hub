@@ -24,9 +24,9 @@
 .party .note { color: var(--muted); font-size: .9rem; word-break: break-all; }
 .party .kick { padding: 0 6px; margin-left: 4px; font-size: .8rem; }
 .party .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.party .pz-game { border: 1px solid #8884; padding: 12px; }
-.party .pz-game h3 { margin: 0 0 4px; font-weight: 800; }
-.party .pz-game p { margin: 4px 0 8px; color: var(--muted); font-size: .9rem; }
+.party .game { border: 1px solid #8884; padding: 12px; }
+.party .game h3 { margin: 0 0 4px; font-weight: 800; }
+.party .game p { margin: 4px 0 8px; color: var(--muted); font-size: .9rem; }
 .party .icon { height: 90px; display: flex; justify-content: center; margin-bottom: 8px; }
 .party .icon svg { height: 100%; }
 
@@ -84,3 +84,8 @@
   .party .history { order: 2; position: static; }
   .party .playgrid.closed .hist-toggle { writing-mode: initial; }
 }
+
+/* Échecs : Archivo n'a pas les pièces ; sans ça, le navigateur prend les emoji (toujours noirs). */
+.party .ch { font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', 'DejaVu Sans', system-ui, sans-serif; font-variant-emoji: text; }
+/* Pièces blanches : contour dessiné derrière le blanc, sinon il le recouvre sur les petites cases. */
+.party .ch .w { paint-order: stroke fill; -webkit-text-stroke-width: 2.5px; }

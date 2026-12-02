@@ -16,7 +16,7 @@ export function runGame(game, onQuit, room = null) {
   const sig = { signal: session.signal };
 
   const root = document.createElement('div');
-  root.className = 'game';
+  root.className = 'game-shell'; // pas « game » : les jeux du salon utilisent cette classe
   root.style.background = game.bg ?? 'var(--bg)';
   root.innerHTML = '<div class="stage"><canvas></canvas></div>';
   document.body.append(root);

@@ -1,6 +1,6 @@
-.game { position: fixed; inset: 0; touch-action: none; }
+.game-shell { position: fixed; inset: 0; touch-action: none; }
 
-/* La zone de jeu évite l'encoche ; le fond de .game remplit quand même tout l'écran. */
+/* La zone de jeu évite l'encoche ; le fond de .game-shell remplit quand même tout l'écran. */
 .stage, .ui {
   position: absolute;
   inset: 0;
