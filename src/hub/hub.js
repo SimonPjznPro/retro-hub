@@ -1,6 +1,6 @@
 import './hub.css';
-import { hub } from '../games.js';
-import { getBest, getSetting, setSetting } from '../core/store.js';
+import { getBest, getSetting, setSetting, load, save } from '../core/store.js';
+import { hub, CATEGORIES, categoryOf, playersOf } from '../games.js';
 import { salon, onSalon, request, createSalon } from '../party/salon.js';
 import { openPanel } from '../party/panel.js';
 import { games as party, loc, esc, showRules } from '../party/registry.js';
@@ -28,7 +28,13 @@ export function renderHub(root) {
       <div class="hub-settings"></div>
       <button class="hub-join">Salon multijoueur</button>
     </header>
-    <main class="hub-grid"></main>
+    <nav class="hub-tools">
+      <div class="hub-cats" role="group" aria-label="Catégories"></div>
+      <label class="hub-sort">Trier <select>
+        <option value="cat">par catégorie</option><option value="name">par nom</option><option value="players">par nombre de joueurs</option>
+      </select></label>
+    </nav>
+    <main class="hub-list"></main>
     <footer class="hub-foot">
       <span>Version du ${new Date(__BUILD__).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
       <button class="hub-update">Forcer la mise à jour</button>
@@ -52,22 +58,57 @@ export function renderHub(root) {
     settings.append(b);
   }
 
-  const grid = root.querySelector('.hub-grid');
-  for (const modes of hub) {
-    const g = modes[0];
-    const a = document.createElement('a');
-    a.className = 'hub-card';
-    a.href = g.href ?? `#/menu/${g.id}`;
-    a.innerHTML = `${g.icon ? `<div class="hub-thumb hub-icon">${g.icon}</div>` : '<canvas class="hub-thumb" width="256" height="256"></canvas>'}
-      <span class="hub-title"></span>
-      <span class="hub-meta"><span class="hub-badges"></span><span class="hub-best"></span></span>`;
-    a.querySelector('.hub-title').textContent = g.title;
-    for (const m of new Set(modes.map((x) => x.mode))) a.querySelector('.hub-badges').append(badge(m));
-    const best = getBest(g.id);
-    a.querySelector('.hub-best').textContent = g.players ?? (best ? `Record : ${best}` : '');
-    if (!g.icon) paintThumb(g, a.querySelector('canvas'));
-    grid.append(a);
+  // Cartes créées une fois (vignettes dessinées une fois), puis rangées / filtrées par paint().
+  const cards = hub.map((modes) => ({ modes, el: card(modes), cat: categoryOf(modes[0].id), players: playersOf(modes) }));
+  const view = { cat: 'Tous', sort: 'cat', ...load('hubView', {}) };
+  const list = root.querySelector('.hub-list'), cats = root.querySelector('.hub-cats'), sort = root.querySelector('.hub-sort select');
+  for (const c of ['Tous', ...CATEGORIES]) {
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.onclick = () => ((view.cat = c), paint());
+    cats.append(b);
   }
+  sort.value = view.sort;
+  sort.onchange = () => ((view.sort = sort.value), paint());
+
+  function paint() {
+    save('hubView', view);
+    cats.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === view.cat));
+    const shown = cards.filter((c) => view.cat === 'Tous' || c.cat === view.cat);
+    const byName = (a, b) => a.modes[0].title.localeCompare(b.modes[0].title, 'fr');
+    if (view.sort === 'name') shown.sort(byName);
+    if (view.sort === 'players') shown.sort((a, b) => a.players[1] - b.players[1] || a.players[0] - b.players[0] || byName(a, b));
+    // Par catégorie : un titre et une grille par catégorie ; sinon une seule grille
+    const groups = view.sort === 'cat' ? CATEGORIES.map((c) => [c, shown.filter((x) => x.cat === c)]).filter(([, l]) => l.length) : [[null, shown]];
+    list.replaceChildren(...groups.flatMap(([title, l]) => {
+      const grid = document.createElement('div');
+      grid.className = 'hub-grid';
+      grid.append(...l.map((c) => c.el));
+      if (!title) return [grid];
+      const h = document.createElement('h2');
+      h.className = 'hub-cat';
+      h.textContent = title;
+      return [h, grid];
+    }));
+  }
+  paint();
+}
+
+// Carte d'un jeu : vignette, nom, badges solo / multi, record ou nombre de joueurs.
+function card(modes) {
+  const g = modes[0];
+  const a = document.createElement('a');
+  a.className = 'hub-card';
+  a.href = g.href ?? `#/menu/${g.id}`;
+  a.innerHTML = `${g.icon ? `<div class="hub-thumb hub-icon">${g.icon}</div>` : '<canvas class="hub-thumb" width="256" height="256"></canvas>'}
+    <span class="hub-title"></span>
+    <span class="hub-meta"><span class="hub-badges"></span><span class="hub-best"></span></span>`;
+  a.querySelector('.hub-title').textContent = g.title;
+  for (const m of new Set(modes.map((x) => x.mode))) a.querySelector('.hub-badges').append(badge(m));
+  const best = getBest(g.id);
+  a.querySelector('.hub-best').textContent = g.players ?? (best ? `Record : ${best}` : '');
+  if (!g.icon) paintThumb(g, a.querySelector('canvas'));
+  return a;
 }
 
 // Vignette, redessinée une fois les textures du jeu chargées (g.ready, facultatif).

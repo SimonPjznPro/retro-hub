@@ -76,3 +76,13 @@ button.menu-back { background: none; border: 0; font: inherit; font-weight: 700;
 .menu-opt { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
 .menu-opt select { font: inherit; padding: 8px; background: var(--card); color: var(--fg); border: 1px solid #8884; }
 .hub-join { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* Catégories et tri */
+.hub-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px 0; }
+.hub-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.hub-cats button { padding: 8px 12px; border: 0; background: var(--card); color: var(--fg); font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer; }
+.hub-cats button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.hub-sort { display: flex; align-items: center; gap: 6px; font-size: .85rem; opacity: .85; }
+.hub-sort select { font: inherit; padding: 6px 8px; background: var(--card); color: var(--fg); border: 1px solid #8884; }
+.hub-cat { padding: 16px 16px 0; font-size: 1rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; color: var(--accent2); }
+.hub-list { padding-bottom: 56px; } /* place pour le bouton Salon */

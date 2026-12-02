@@ -33,3 +33,19 @@ export const hub = [
   }]),
   ...(import.meta.env.DEV ? [[labo], [reseau]] : []),
 ];
+
+// Catégories du hub (filtre et regroupement), par id de carte (1er mode) ; Plateau par défaut.
+export const CATEGORIES = ['Arcade', 'Cartes', 'Plateau', 'Ambiance'];
+const CATEGORY = {
+  coince: 'Arcade', ouille: 'Arcade', naaan: 'Arcade', brigade: 'Arcade', labo: 'Arcade', reseau: 'Arcade',
+  'pz-blackjack': 'Cartes', 'pz-encore': 'Cartes', 'pz-huit': 'Cartes', 'pz-memoryplus': 'Cartes',
+  'pz-menteur': 'Cartes', 'pz-poker': 'Cartes', 'pz-president': 'Cartes',
+  'pz-perudo': 'Ambiance', 'pz-quisuisje': 'Ambiance',
+};
+export const categoryOf = (id) => CATEGORY[id] ?? 'Plateau';
+
+// Nombre de joueurs d'une carte [min, max] : 1 en solo, sinon celui du jeu du salon.
+export function playersOf(modes) {
+  const r = modes.map((m) => (m.party ? [party[m.party].meta.minPlayers, party[m.party].meta.maxPlayers] : [1, 1]));
+  return [Math.min(...r.map((x) => x[0])), Math.max(...r.map((x) => x[1]))];
+}
