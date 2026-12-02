@@ -22,7 +22,7 @@
 | 9 | Fusion de PartyZone : salon de jeux de société, le navigateur de l'hôte fait le serveur | ✅ |
 | 9a | ↳ Moteur du salon (lien / QR, fantômes, retour après rechargement) + Morpion et 4 en ligne | ✅ |
 | 9b | ↳ Doodle Brigade en ligne lancé depuis le salon (fantômes = bots, retour après rechargement) | ✅ |
-| 9c | ↳ Les autres jeux de PartyZone (Blackjack, Boom Immo, Dames, Échecs, 8 américain, Le Menteur, Dés menteurs, Poker, Président, Qui suis-je ?, Course Folle) ; Encore ! et Memory+ écartés (copies de jeux du commerce) | ✅ |
+| 9c | ↳ Les autres jeux de PartyZone (Blackjack, Boom Immo, Dames, Échecs, 8 américain, Le Menteur, Dés menteurs, Poker, Président, Qui suis-je ?, Course Folle), Encore !, Memory+ | ✅ |
 
 ## Idées en attente
 - Doodle Brigade : mode équipes, bots dans les parties en ligne, prédiction locale du déplacement (si le jeu en 4G semble « mou »), plusieurs cartes.
