@@ -40,7 +40,7 @@ const CATEGORY = {
   coince: 'Arcade', ouille: 'Arcade', naaan: 'Arcade', brigade: 'Arcade', labo: 'Arcade', reseau: 'Arcade',
   'pz-blackjack': 'Cartes', 'pz-encore': 'Cartes', 'pz-huit': 'Cartes', 'pz-memoryplus': 'Cartes',
   'pz-menteur': 'Cartes', 'pz-poker': 'Cartes', 'pz-president': 'Cartes',
-  'pz-perudo': 'Ambiance', 'pz-quisuisje': 'Ambiance',
+  'pz-perudo': 'Ambiance', 'pz-quisuisje': 'Ambiance', 'pz-quiz': 'Ambiance', 'pz-dessin': 'Ambiance',
 };
 export const categoryOf = (id) => CATEGORY[id] ?? 'Plateau';
 

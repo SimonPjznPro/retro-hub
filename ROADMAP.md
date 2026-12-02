@@ -24,6 +24,7 @@
 | 9b | ↳ Doodle Brigade en ligne lancé depuis le salon (fantômes = bots, retour après rechargement) | ✅ |
 | 9c | ↳ Les autres jeux de PartyZone (Blackjack, Boom Immo, Dames, Échecs, 8 américain, Le Menteur, Dés menteurs, Poker, Président, Qui suis-je ?, Course Folle), Encore !, Memory+ | ✅ |
 | 9d | ↳ Un seul hub : chaque jeu de société a sa carte, salon dans un panneau latéral qui reste ouvert, lancement depuis le menu du jeu | ✅ |
+| 10 | Nouveaux jeux du salon : Petits chevaux, Bataille navale, Dessine-moi ça, Quiz | ✅ |
 
 ## Idées en attente
 - Doodle Brigade : mode équipes, bots dans les parties en ligne, prédiction locale du déplacement (si le jeu en 4G semble « mou »), plusieurs cartes.
